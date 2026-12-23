@@ -1,0 +1,1521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07080d">
+<title>BlockForge 3D Studio — Dynamic Prompt-to-World Generator</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#07080d;
+  --panel:#11151f;
+  --panel2:#0a0d14;
+  --line:#252e40;
+  --red:#df4343;
+  --accent:#5c8df6;
+  --text:#f4f6fb;
+  --muted:#a6b2c6;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:radial-gradient(circle at top,#141b2c 0%,var(--bg) 58%);
+  color:var(--text);
+  font:15px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+}
+header{
+  padding:16px;
+  background:linear-gradient(115deg,#192134,#090b10);
+  border-bottom:1px solid var(--line);
+}
+.wrap{max-width:1160px;margin:0 auto}
+h1{margin:0;font-size:21px;letter-spacing:.06em;font-weight:850}
+h1 span{color:#ff6363}
+header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+main{
+  max-width:1160px;
+  margin:0 auto;
+  padding:14px;
+  display:grid;
+  grid-template-columns:minmax(290px,380px) minmax(0,1fr);
+  gap:14px;
+  align-items:start;
+}
+@media (max-width:880px){
+  main{grid-template-columns:1fr}
+}
+.stage-col{display:grid;gap:10px}
+.screen{
+  position:relative;
+  width:100%;
+  max-width:380px;
+  margin:0 auto;
+  aspect-ratio:9/16;
+  background:#04060b;
+  border:1px solid #354057;
+  border-radius:16px;
+  overflow:hidden;
+  box-shadow:0 18px 56px rgba(0,0,0,.75);
+}
+canvas{width:100%;height:100%;display:block}
+.hud{
+  position:absolute;
+  inset:12px;
+  pointer-events:none;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  text-shadow:0 2px 8px #000;
+}
+.hudtop{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  font:10.5px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.1em;
+  color:#eef2fa;
+}
+.pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 8px;
+  border-radius:999px;
+  background:rgba(8,11,18,.76);
+  border:1px solid rgba(255,255,255,.14);
+}
+.dot{width:7px;height:7px;border-radius:50%;background:#6b758a}
+.pill.live .dot{background:#ff3b3b;box-shadow:0 0 10px #ff3b3b}
+.pill.rec .dot{background:#ffb020;box-shadow:0 0 10px #ffb020}
+.caption{
+  align-self:center;
+  max-width:96%;
+  text-align:center;
+  font-weight:900;
+  font-size:clamp(15px,2.4vw,22px);
+  line-height:1.18;
+  letter-spacing:.03em;
+  text-transform:uppercase;
+  color:#fff;
+  padding:8px 12px;
+  border-radius:10px;
+  background:rgba(0,0,0,.48);
+  text-shadow:0 2px 5px #000,0 0 18px rgba(0,0,0,.92);
+}
+.caption .hl{
+  color:#ffe066;
+  text-shadow:0 0 14px rgba(255,210,50,.88),0 2px 4px #000;
+}
+.controls-col{display:grid;gap:12px}
+.panel{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:14px;
+  padding:14px;
+}
+.panel h2{
+  margin:0 0 10px;
+  font-size:13px;
+  text-transform:uppercase;
+  letter-spacing:.08em;
+  color:#cbd5e6;
+}
+label{
+  display:block;
+  font-size:11.5px;
+  color:#b9c4d8;
+  margin-bottom:5px;
+  font-weight:700;
+  letter-spacing:.04em;
+  text-transform:uppercase;
+}
+textarea,input,select{
+  width:100%;
+  background:var(--panel2);
+  color:var(--text);
+  border:1px solid #30394d;
+  border-radius:9px;
+  padding:10px 11px;
+  font:13.5px/1.45 system-ui,-apple-system,sans-serif;
+}
+textarea:focus,input:focus,select:focus{outline:none;border-color:#6984bd}
+textarea{min-height:132px;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:125px}
+button{
+  border:1px solid #3d485e;
+  border-radius:9px;
+  padding:10px 12px;
+  background:#262e3e;
+  color:#fff;
+  font-weight:750;
+  font-size:13px;
+  cursor:pointer;
+  transition:background .14s,border-color .14s,transform .07s;
+}
+button:hover:not(:disabled){background:#323d52;border-color:#5b6b8c}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{
+  background:var(--red);
+  border-color:#f05a5a;
+  box-shadow:0 4px 18px rgba(223,67,67,.32);
+}
+button.primary:hover:not(:disabled){background:#ee4e4e}
+button:disabled{opacity:.42;cursor:not-allowed}
+.cast-list,.scene-list{display:grid;gap:8px;max-height:255px;overflow:auto;padding-right:2px}
+.cast-card,.scene-item{
+  background:var(--panel2);
+  border:1px solid #252e40;
+  border-radius:10px;
+  padding:9px 11px;
+  font-size:12.5px;
+}
+.cast-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.swatch{
+  width:14px;height:14px;border-radius:4px;
+  display:inline-block;vertical-align:middle;
+  border:1px solid rgba(255,255,255,.35);margin-right:6px;
+}
+.cast-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media (max-width:640px){
+  .cast-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.cast-controls select,.cast-controls input{padding:6px 8px;font-size:12px}
+.scene-item{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.scene-item.active{border-color:#ff6363;background:#191420}
+.scene-meta{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8ea0c2;white-space:nowrap}
+.bar-wrap{
+  height:6px;
+  background:#090c13;
+  border-radius:999px;
+  overflow:hidden;
+  border:1px solid #222a3b;
+  margin-top:8px;
+}
+.bar{height:100%;width:0%;background:linear-gradient(90deg,#9e2424,#ff5c5c)}
+.status{color:#c6d0e3;font-size:12.5px;min-height:18px;margin-top:8px}
+.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:8px 0 0}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>BLOCKFORGE 3D <span>/ UNIVERSAL PROMPT-TO-WORLD STUDIO</span></h1>
+    <p>Any story prompt • custom generated cast &amp; voices • houses, neighborhoods, forests, castles &amp; worlds • cinematic 9:16 cameras up to 60s</p>
+  </div>
+</header>
+
+<main>
+  <section class="stage-col">
+    <div class="screen">
+      <canvas id="view"></canvas>
+      <div class="hud">
+        <div class="hudtop">
+          <span class="pill" id="badge"><span class="dot"></span><span id="modeLabel">9:16 // READY</span></span>
+          <span id="shotLabel">SHOT 0/0</span>
+          <span id="timecode">00:00 / 00:45</span>
+        </div>
+        <div class="caption" id="caption">TYPE ANY STORY &amp; GENERATE</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="row">
+        <button class="primary" id="playBtn">Play Preview</button>
+        <button id="renderBtn">Render Video</button>
+        <button id="stopBtn" disabled>Stop</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="soundBtn">Audio: On</button>
+        <button id="downloadBtn" disabled>Download Video</button>
+      </div>
+      <div class="bar-wrap"><div class="bar" id="progressBar"></div></div>
+      <div class="status" id="status">Ready. Enter any prompt, then click Generate Story World.</div>
+    </div>
+  </section>
+
+  <section class="controls-col">
+    <div class="panel">
+      <h2>1. New Prompt &amp; Direction</h2>
+      <div class="row" style="margin-bottom:8px">
+        <div>
+          <label for="preset">Example Prompts</label>
+          <select id="preset">
+            <option value="reaper" selected>Guardian Reaper &amp; Six-Winged Angel</option>
+            <option value="neighborhood">Suburban Houses, Trees &amp; Mystery</option>
+            <option value="forest">Ancient Forest, Crown &amp; Shadow Beast</option>
+            <option value="castle">Castle Keep, Knight &amp; Ember Dragon</option>
+          </select>
+        </div>
+        <div>
+          <label for="duration">Length (Up to 60s)</label>
+          <select id="duration">
+            <option value="20">20 seconds</option>
+            <option value="30">30 seconds</option>
+            <option value="45" selected>45 seconds</option>
+            <option value="60">60 seconds</option>
+          </select>
+        </div>
+        <div>
+          <label for="camStyle">Camera Style</label>
+          <select id="camStyle">
+            <option value="dynamic" selected>Cinematic Mixed (Close-ups &amp; Tracking)</option>
+            <option value="dramatic">Dramatic Low/High Angles &amp; Zooms</option>
+            <option value="follow">Smooth Character Tracking</option>
+          </select>
+        </div>
+      </div>
+
+      <label for="script">Story Prompt (Write anything — new characters, places &amp; voices each time)</label>
+      <textarea id="script" maxlength="6000">Everyone at Maple High had a guardian angel, except me. Mine was the Grim Reaper.
+Mom started crying when I asked why. Apparently I was supposed to vanish the day I was born.
+Whenever I fell from a rooftop or stepped into traffic, Death stood right there. Not yet kid.
+On my eighteenth birthday, he arrived with a golden coffin and a slow laugh. You'll see.
+Suddenly the sky turned gold and a six-winged angel descended holding a glowing book.
+She raised her golden blade. Death pulled an hourglass as the last sand fell.</textarea>
+
+      <div class="row" style="margin-top:9px">
+        <button class="primary" id="generateBtn">Generate Story World</button>
+        <button id="clearBtn">Clear Prompt</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>2. Generated Cast, Looks &amp; Voices</h2>
+      <div class="cast-list" id="castList"></div>
+    </div>
+
+    <div class="panel">
+      <h2>3. Generated Scenes, Worlds &amp; Props</h2>
+      <div class="scene-list" id="sceneList"></div>
+      <p class="hint">
+        Procedural blocky 3D engine with dynamic 2D canvas facial expressions, custom characters from any prompt, houses &amp; neighborhoods, forests &amp; trees, castles &amp; city streets, props, and <code>MediaRecorder</code> export.
+      </p>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  const PRESETS = {
+    reaper: `Everyone at Maple High had a guardian angel, except me. Mine was the Grim Reaper.
+Mom started crying when I asked why. Apparently I was supposed to vanish the day I was born.
+Whenever I fell from a rooftop or stepped into traffic, Death stood right there. Not yet kid.
+On my eighteenth birthday, he arrived with a golden coffin and a slow laugh. You'll see.
+Suddenly the sky turned gold and a six-winged angel descended holding a glowing book.
+She raised her golden blade. Death pulled an hourglass as the last sand fell.`,
+    neighborhood: `In Oakwood neighborhood, Ethan walked past cozy houses, picket fences, and tall leafy trees.
+A strange glowing note appeared on his front porch beside a red car.
+Inside the living room, Maya gasped as the lights flickered over a birthday cake.
+Step outside before midnight, a mysterious voice whispered through the window.`,
+    forest: `Deep inside Whispering Forest, Lyra found a glowing crown resting beneath giant trees.
+The moment she lifted it, a shadow wolf stepped out from behind the mossy trunks.
+Give back what belongs to the wild, the wolf growled with burning eyes.
+Lyra held the crown tight near the old stone bridge. I came to break the curse.`,
+    castle: `High above the stone castle, Knight Kael stood guard beside the royal courtyard.
+A fiery dragon circled the towers while the queen watched from the balcony.
+Hand over the crystal blade or the castle burns tonight, the dragon roared.
+Kael raised his shield and charged forward. Not while I stand.`
+  };
+
+  const PALETTES = [
+    { shirt: '#5b89c9', pants: '#25324a', skin: '#f2c49b', hair: '#1d212b', eye: '#241914' },
+    { shirt: '#d9534f', pants: '#2c2328', skin: '#e8b68c', hair: '#3b2316', eye: '#2b1616' },
+    { shirt: '#2ea073', pants: '#1d332a', skin: '#f5cfa8', hair: '#5e3b22', eye: '#1a2e23' },
+    { shirt: '#9b5de5', pants: '#271e38', skin: '#d99b72', hair: '#14151c', eye: '#261438' },
+    { shirt: '#e08e26', pants: '#36291c', skin: '#f7d5b5', hair: '#8c4a1d', eye: '#382210' },
+    { shirt: '#3aa6b9', pants: '#1d2f38', skin: '#e0a980', hair: '#232730', eye: '#122833' }
+  ];
+
+  const SPECIAL_ARCHETYPES = {
+    reaper: {
+      role: 'Entity', bodyStyle: 'tall', skin: '#101218', shirt: '#0c0e13', pants: '#090b0f',
+      hair: '#0c0e13', hairStyle: 'none', eyeColor: '#ff2b2b', mood: 'angry',
+      pitch: 0.62, rate: 0.88, wings: 2, hood: true, crown: false
+    },
+    angel: {
+      role: 'Celestial', bodyStyle: 'tall', skin: '#f7cfa8', shirt: '#f7f3e6', pants: '#e8dfc4',
+      hair: '#f5cfa0', hairStyle: 'long', eyeColor: '#8b261d', mood: 'determined',
+      pitch: 1.24, rate: 0.96, wings: 6, hood: false, crown: true
+    },
+    mom: {
+      role: 'Family', bodyStyle: 'standard', skin: '#e8b68c', shirt: '#c96b88', pants: '#2d3548',
+      hair: '#3a2318', hairStyle: 'long', eyeColor: '#2b1d16', mood: 'crying',
+      pitch: 1.18, rate: 0.95, wings: 0, hood: false, crown: false
+    },
+    wolf: {
+      role: 'Creature', bodyStyle: 'creature', skin: '#1a1e29', shirt: '#141822', pants: '#11141c',
+      hair: '#252b3b', hairStyle: 'none', eyeColor: '#ff7b29', mood: 'angry',
+      pitch: 0.68, rate: 0.9, wings: 0, hood: false, crown: false
+    },
+    dragon: {
+      role: 'Creature', bodyStyle: 'creature', skin: '#7a1f24', shirt: '#59161a', pants: '#421013',
+      hair: '#ff9429', hairStyle: 'none', eyeColor: '#ffd43b', mood: 'angry',
+      pitch: 0.58, rate: 0.85, wings: 4, hood: false, crown: false
+    },
+    knight: {
+      role: 'Hero', bodyStyle: 'broad', skin: '#eab990', shirt: '#8d99ae', pants: '#3b4252',
+      hair: '#4a3222', hairStyle: 'short', eyeColor: '#273854', mood: 'determined',
+      pitch: 0.92, rate: 0.98, wings: 0, hood: false, crown: false
+    }
+  };
+
+  const STOP_NAMES = new Set([
+    'The','This','That','These','Those','There','Here','When','Where','What','Which','While',
+    'After','Before','During','Suddenly','Everyone','Someone','Nobody','Monday','Tuesday',
+    'Wednesday','Thursday','Friday','Saturday','Sunday','January','February','March','April',
+    'May','June','July','August','September','October','November','December','Maple','High',
+    'Oakwood','Whispering','Forest','Castle','Street','City','Town','House','Houses'
+  ]);
+
+  const viewCanvas = document.getElementById('view');
+  const captionEl = document.getElementById('caption');
+  const tcEl = document.getElementById('timecode');
+  const shotLabelEl = document.getElementById('shotLabel');
+  const badgeEl = document.getElementById('badge');
+  const modeLabelEl = document.getElementById('modeLabel');
+  const progressBarEl = document.getElementById('progressBar');
+  const statusEl = document.getElementById('status');
+
+  const presetEl = document.getElementById('preset');
+  const durationEl = document.getElementById('duration');
+  const camStyleEl = document.getElementById('camStyle');
+  const scriptEl = document.getElementById('script');
+  const generateBtn = document.getElementById('generateBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const playBtn = document.getElementById('playBtn');
+  const renderBtn = document.getElementById('renderBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const castListEl = document.getElementById('castList');
+  const sceneListEl = document.getElementById('sceneList');
+
+  const hasThree = typeof window.THREE !== 'undefined';
+  const fallbackCtx = !hasThree ? viewCanvas.getContext('2d') : null;
+
+  let renderer = null, scene = null, camera = null;
+  let worldGroup = null, propsGroup = null, charsGroup = null;
+  let ambientLight = null, sunLight = null, rimLight = null;
+
+  const builtCharacters = new Map();
+  const propMeshes = {};
+  const worldSets = {};
+
+  if (hasThree) {
+    const T = window.THREE;
+    renderer = new T.WebGLRenderer({ canvas: viewCanvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+
+    scene = new T.Scene();
+    scene.background = new T.Color(0x1b2336);
+    scene.fog = new T.FogExp2(0x1b2336, 0.016);
+
+    camera = new T.PerspectiveCamera(48, 9 / 16, 0.1, 200);
+    camera.position.set(0, 2.2, 7.5);
+
+    ambientLight = new T.HemisphereLight(0xd8e4ff, 0x262936, 0.95);
+    scene.add(ambientLight);
+
+    sunLight = new T.DirectionalLight(0xfff0d4, 1.85);
+    sunLight.position.set(8, 16, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(1024, 1024);
+    sunLight.shadow.camera.near = 1;
+    sunLight.shadow.camera.far = 60;
+    const d = 16;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    rimLight = new T.PointLight(0xff4d4d, 1.4, 24);
+    rimLight.position.set(-4, 4, 3);
+    scene.add(rimLight);
+
+    worldGroup = new T.Group();
+    propsGroup = new T.Group();
+    charsGroup = new T.Group();
+    scene.add(worldGroup, propsGroup, charsGroup);
+
+    buildWorldsAndProps();
+  }
+
+  function resizeViewport() {
+    const w = Math.max(270, viewCanvas.clientWidth || 360);
+    const h = Math.max(480, viewCanvas.clientHeight || 640);
+    if (hasThree && renderer && camera) {
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    } else if (fallbackCtx) {
+      viewCanvas.width = w;
+      viewCanvas.height = h;
+    }
+  }
+  new ResizeObserver(resizeViewport).observe(viewCanvas);
+  resizeViewport();
+
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function createFaceTexture(mood, skinHex, eyeHex) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const g = c.getContext('2d');
+
+    g.fillStyle = skinHex;
+    g.fillRect(0, 0, 256, 256);
+
+    g.fillStyle = 'rgba(0,0,0,0.08)';
+    g.fillRect(0, 206, 256, 50);
+
+    const eyeY = 112;
+    const leftX = 82;
+    const rightX = 174;
+
+    if (mood === 'crying') {
+      g.strokeStyle = eyeHex;
+      g.lineWidth = 10;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.arc(leftX, eyeY + 8, 16, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+      g.beginPath();
+      g.arc(rightX, eyeY + 8, 16, Math.PI * 1.15, Math.PI * 1.85);
+      g.stroke();
+
+      g.fillStyle = 'rgba(130, 210, 255, 0.85)';
+      g.fillRect(leftX - 6, eyeY + 14, 12, 58);
+      g.fillRect(rightX - 6, eyeY + 14, 12, 58);
+    } else {
+      g.fillStyle = eyeHex;
+      const hEye = mood === 'shocked' ? 28 : 22;
+      g.beginPath();
+      g.roundRect(leftX - 14, eyeY - hEye / 2, 28, hEye, 10);
+      g.roundRect(rightX - 14, eyeY - hEye / 2, 28, hEye, 10);
+      g.fill();
+
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.arc(leftX - 5, eyeY - 5, 5, 0, Math.PI * 2);
+      g.arc(rightX - 5, eyeY - 5, 5, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    g.strokeStyle = mood === 'angry' ? '#ff3b3b' : '#1b1d24';
+    g.lineWidth = 9;
+    g.lineCap = 'round';
+    if (mood === 'angry') {
+      g.beginPath();
+      g.moveTo(64, 76); g.lineTo(104, 94);
+      g.moveTo(192, 76); g.lineTo(152, 94);
+      g.stroke();
+    } else if (mood === 'sad' || mood === 'crying') {
+      g.beginPath();
+      g.moveTo(64, 94); g.lineTo(102, 78);
+      g.moveTo(192, 94); g.lineTo(154, 78);
+      g.stroke();
+    } else if (mood === 'shocked') {
+      g.beginPath();
+      g.arc(leftX, 74, 16, Math.PI * 1.1, Math.PI * 1.9);
+      g.stroke();
+      g.beginPath();
+      g.arc(rightX, 74, 16, Math.PI * 1.1, Math.PI * 1.9);
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.moveTo(66, 82); g.lineTo(100, 82);
+      g.moveTo(156, 82); g.lineTo(190, 82);
+      g.stroke();
+    }
+
+    g.strokeStyle = '#1c1514';
+    g.fillStyle = '#241414';
+    g.lineWidth = 8;
+    g.lineCap = 'round';
+    if (mood === 'happy') {
+      g.beginPath();
+      g.arc(128, 156, 30, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    } else if (mood === 'sad' || mood === 'crying') {
+      g.beginPath();
+      g.arc(128, 186, 26, 1.15 * Math.PI, 1.85 * Math.PI);
+      g.stroke();
+    } else if (mood === 'shocked') {
+      g.beginPath();
+      g.ellipse(128, 172, 18, 24, 0, 0, Math.PI * 2);
+      g.fill();
+    } else if (mood === 'angry') {
+      g.beginPath();
+      g.moveTo(98, 174);
+      g.quadraticCurveTo(128, 160, 158, 174);
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.moveTo(102, 172);
+      g.lineTo(154, 172);
+      g.stroke();
+    }
+
+    return new THREE.CanvasTexture(c);
+  }
+
+  function createBlockCharacter(cfg) {
+    const T = window.THREE;
+    const root = new T.Group();
+
+    const scaleX = cfg.bodyStyle === 'broad' ? 1.22 : cfg.bodyStyle === 'creature' ? 1.28 : 1.0;
+    const scaleY = cfg.bodyStyle === 'tall' ? 1.14 : cfg.bodyStyle === 'creature' ? 0.92 : 1.0;
+    const scaleZ = cfg.bodyStyle === 'creature' ? 1.35 : 1.0;
+
+    const skinMat = new T.MeshStandardMaterial({ color: cfg.skin, roughness: 0.65 });
+    const shirtMat = new T.MeshStandardMaterial({ color: cfg.shirt, roughness: 0.6 });
+    const pantsMat = new T.MeshStandardMaterial({ color: cfg.pants, roughness: 0.7 });
+    const hairMat = new T.MeshStandardMaterial({ color: cfg.hair, roughness: 0.55 });
+    const faceTex = createFaceTexture(cfg.mood, cfg.skin, cfg.eyeColor);
+    const faceMat = new T.MeshStandardMaterial({ map: faceTex, roughness: 0.5 });
+
+    const torso = new T.Mesh(new T.BoxGeometry(1.15 * scaleX, 1.35 * scaleY, 0.62 * scaleZ), shirtMat);
+    torso.position.y = 1.95 * scaleY;
+    torso.castShadow = true;
+    root.add(torso);
+
+    const headPivot = new T.Group();
+    headPivot.position.set(0, 3.22 * scaleY, 0);
+    const headMats = [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat];
+    const head = new T.Mesh(new T.BoxGeometry(1.06, 1.06, 1.06), headMats);
+    head.castShadow = true;
+    headPivot.add(head);
+
+    if (cfg.hood) {
+      const hood = new T.Mesh(new T.BoxGeometry(1.2, 1.18, 1.22), hairMat);
+      hood.position.set(0, 0.05, -0.04);
+      headPivot.add(hood);
+    } else if (cfg.hairStyle === 'messy') {
+      for (let i = 0; i < 6; i++) {
+        const tuft = new T.Mesh(new T.BoxGeometry(0.36, 0.34, 0.36), hairMat);
+        tuft.position.set((i - 2.5) * 0.18, 0.56, ((i % 3) - 1) * 0.26);
+        tuft.rotation.z = (i - 2.5) * 0.12;
+        headPivot.add(tuft);
+      }
+      const cap = new T.Mesh(new T.BoxGeometry(1.12, 0.32, 1.12), hairMat);
+      cap.position.set(0, 0.45, -0.03);
+      headPivot.add(cap);
+    } else if (cfg.hairStyle === 'long') {
+      const topHair = new T.Mesh(new T.BoxGeometry(1.12, 0.3, 1.12), hairMat);
+      topHair.position.set(0, 0.46, 0);
+      const backHair = new T.Mesh(new T.BoxGeometry(1.12, 1.35, 0.28), hairMat);
+      backHair.position.set(0, -0.15, -0.52);
+      headPivot.add(topHair, backHair);
+    } else if (cfg.hairStyle === 'short') {
+      const cap = new T.Mesh(new T.BoxGeometry(1.1, 0.34, 1.1), hairMat);
+      cap.position.set(0, 0.44, 0);
+      headPivot.add(cap);
+    }
+
+    if (cfg.crown) {
+      const goldMat = new T.MeshStandardMaterial({ color: 0xffc83b, metalness: 0.75, roughness: 0.25 });
+      const crown = new T.Mesh(new T.BoxGeometry(0.95, 0.24, 0.95), goldMat);
+      crown.position.set(0, 0.64, 0);
+      headPivot.add(crown);
+    }
+
+    root.add(headPivot);
+
+    const leftArm = new T.Group();
+    leftArm.position.set(-0.82 * scaleX, 2.52 * scaleY, 0);
+    const lArmMesh = new T.Mesh(new T.BoxGeometry(0.45, 1.25 * scaleY, 0.48), shirtMat);
+    lArmMesh.position.y = -0.52 * scaleY;
+    lArmMesh.castShadow = true;
+    const lHand = new T.Mesh(new T.BoxGeometry(0.44, 0.25, 0.46), skinMat);
+    lHand.position.y = -1.16 * scaleY;
+    leftArm.add(lArmMesh, lHand);
+
+    const rightArm = new T.Group();
+    rightArm.position.set(0.82 * scaleX, 2.52 * scaleY, 0);
+    const rArmMesh = new T.Mesh(new T.BoxGeometry(0.45, 1.25 * scaleY, 0.48), shirtMat);
+    rArmMesh.position.y = -0.52 * scaleY;
+    rArmMesh.castShadow = true;
+    const rHand = new T.Mesh(new T.BoxGeometry(0.44, 0.25, 0.46), skinMat);
+    rHand.position.y = -1.16 * scaleY;
+    rightArm.add(rArmMesh, rHand);
+
+    root.add(leftArm, rightArm);
+
+    const leftLeg = new T.Group();
+    leftLeg.position.set(-0.3 * scaleX, 1.28 * scaleY, 0);
+    const lLegMesh = new T.Mesh(new T.BoxGeometry(0.52, 1.28 * scaleY, 0.54), pantsMat);
+    lLegMesh.position.y = -0.64 * scaleY;
+    lLegMesh.castShadow = true;
+    leftLeg.add(lLegMesh);
+
+    const rightLeg = new T.Group();
+    rightLeg.position.set(0.3 * scaleX, 1.28 * scaleY, 0);
+    const rLegMesh = new T.Mesh(new T.BoxGeometry(0.52, 1.28 * scaleY, 0.54), pantsMat);
+    rLegMesh.position.y = -0.64 * scaleY;
+    rLegMesh.castShadow = true;
+    rightLeg.add(rLegMesh);
+
+    root.add(leftLeg, rightLeg);
+
+    const wingGroup = new T.Group();
+    wingGroup.position.set(0, 2.35 * scaleY, -0.38 * scaleZ);
+    if (cfg.wings > 0) {
+      const wingMat = new T.MeshStandardMaterial({
+        color: cfg.hood ? 0x161820 : 0xffe58f,
+        emissive: cfg.hood ? 0x050508 : 0xffb703,
+        emissiveIntensity: cfg.hood ? 0.1 : 0.35,
+        roughness: 0.4
+      });
+      const pairs = Math.ceil(cfg.wings / 2);
+      for (let p = 0; p < pairs; p++) {
+        const yOff = (p - (pairs - 1) / 2) * 0.42;
+        const wLen = 1.65 - p * 0.25;
+        const lw = new T.Mesh(new T.BoxGeometry(wLen, 0.26, 0.1), wingMat);
+        lw.position.set(-wLen * 0.55, yOff, -0.1 * p);
+        lw.rotation.z = 0.25 - p * 0.12;
+        const rw = new T.Mesh(new T.BoxGeometry(wLen, 0.26, 0.1), wingMat);
+        rw.position.set(wLen * 0.55, yOff, -0.1 * p);
+        rw.rotation.z = -0.25 + p * 0.12;
+        wingGroup.add(lw, rw);
+      }
+    }
+    root.add(wingGroup);
+
+    return { root, headPivot, leftArm, rightArm, leftLeg, rightLeg, wingGroup, cfg };
+  }
+
+  function addBlockTree(parent, x, y, z, scale = 1, trunkColor = 0x563722, leafColor = 0x2d6e3e) {
+    const T = window.THREE;
+    const g = new T.Group();
+    const trunk = new T.Mesh(
+      new T.BoxGeometry(0.85 * scale, 3.6 * scale, 0.85 * scale),
+      new T.MeshStandardMaterial({ color: trunkColor, roughness: 0.88 })
+    );
+    trunk.position.y = 1.8 * scale;
+    trunk.castShadow = true;
+
+    const leafMat = new T.MeshStandardMaterial({ color: leafColor, roughness: 0.78 });
+    const c1 = new T.Mesh(new T.BoxGeometry(2.7 * scale, 2.2 * scale, 2.7 * scale), leafMat);
+    c1.position.y = 4.0 * scale;
+    c1.castShadow = true;
+    const c2 = new T.Mesh(new T.BoxGeometry(1.9 * scale, 1.7 * scale, 1.9 * scale), leafMat);
+    c2.position.y = 5.4 * scale;
+    c2.castShadow = true;
+
+    g.add(trunk, c1, c2);
+    g.position.set(x, y, z);
+    parent.add(g);
+  }
+
+  function addBlockHouse(parent, x, y, z, wallColor, roofColor, rotY = 0) {
+    const T = window.THREE;
+    const h = new T.Group();
+    const body = new T.Mesh(
+      new T.BoxGeometry(5.2, 4.0, 4.6),
+      new T.MeshStandardMaterial({ color: wallColor, roughness: 0.78 })
+    );
+    body.position.y = 2.0;
+    body.castShadow = true;
+    body.receiveShadow = true;
+
+    const roof = new T.Mesh(
+      new T.BoxGeometry(5.8, 1.35, 5.2),
+      new T.MeshStandardMaterial({ color: roofColor, roughness: 0.72 })
+    );
+    roof.position.y = 4.65;
+    roof.castShadow = true;
+
+    const door = new T.Mesh(
+      new T.BoxGeometry(1.0, 2.1, 0.25),
+      new T.MeshStandardMaterial({ color: 0x4b2e1d, roughness: 0.8 })
+    );
+    door.position.set(0, 1.05, 2.35);
+
+    const winMat = new T.MeshStandardMaterial({ color: 0xffe599, emissive: 0x664d00, emissiveIntensity: 0.35 });
+    const winL = new T.Mesh(new T.BoxGeometry(0.95, 0.95, 0.22), winMat);
+    winL.position.set(-1.5, 2.2, 2.34);
+    const winR = new T.Mesh(new T.BoxGeometry(0.95, 0.95, 0.22), winMat);
+    winR.position.set(1.5, 2.2, 2.34);
+
+    h.add(body, roof, door, winL, winR);
+    h.position.set(x, y, z);
+    h.rotation.y = rotY;
+    parent.add(h);
+  }
+
+  function buildWorldsAndProps() {
+    const T = window.THREE;
+
+    // 1. City & Rooftop Set
+    const citySet = new T.Group();
+    const road = new T.Mesh(new T.BoxGeometry(10, 0.4, 70), new T.MeshStandardMaterial({ color: 0x222631, roughness: 0.85 }));
+    road.position.set(0, -0.2, 0);
+    road.receiveShadow = true;
+    const swL = new T.Mesh(new T.BoxGeometry(6, 0.6, 70), new T.MeshStandardMaterial({ color: 0x4b5262, roughness: 0.8 }));
+    swL.position.set(-7.5, -0.1, 0);
+    swL.receiveShadow = true;
+    const swR = new T.Mesh(new T.BoxGeometry(6, 0.6, 70), new T.MeshStandardMaterial({ color: 0x4b5262, roughness: 0.8 }));
+    swR.position.set(7.5, -0.1, 0);
+    swR.receiveShadow = true;
+    citySet.add(road, swL, swR);
+    for (let i = -2; i <= 2; i++) {
+      const bldg = new T.Mesh(
+        new T.BoxGeometry(5.8, 11 + Math.abs(i) * 2.5, 5.8),
+        new T.MeshStandardMaterial({ color: i % 2 === 0 ? 0x2b354b : 0x372c3f, roughness: 0.7 })
+      );
+      bldg.position.set(i < 0 ? -11.8 : 11.8, 5, i * 12);
+      bldg.castShadow = true;
+      citySet.add(bldg);
+    }
+    addBlockTree(citySet, -5.2, 0.2, -4, 0.95);
+    addBlockTree(citySet, 5.2, 0.2, 5, 1.05);
+    worldSets.city = citySet;
+
+    // 2. Neighborhood & Houses Set
+    const hoodSet = new T.Group();
+    const lawn = new T.Mesh(new T.BoxGeometry(56, 0.4, 70), new T.MeshStandardMaterial({ color: 0x2f6f3e, roughness: 0.88 }));
+    lawn.position.y = -0.2;
+    lawn.receiveShadow = true;
+    const lane = new T.Mesh(new T.BoxGeometry(7.5, 0.45, 70), new T.MeshStandardMaterial({ color: 0x303644, roughness: 0.85 }));
+    lane.position.set(0, -0.18, 0);
+    lane.receiveShadow = true;
+    hoodSet.add(lawn, lane);
+
+    addBlockHouse(hoodSet, -8.2, 0, -6, 0xd8d2c5, 0x8d3b32, 0.35);
+    addBlockHouse(hoodSet, -8.6, 0, 8, 0x9fb4c7, 0x384b61, 0.35);
+    addBlockHouse(hoodSet, 8.2, 0, -4, 0xe3c28d, 0x5c3d28, -0.35);
+    addBlockHouse(hoodSet, 8.6, 0, 10, 0xc8d5b9, 0x355242, -0.35);
+
+    const treeCoords = [
+      [-5.2, -12, 1.1], [5.4, -10, 1.0], [-5.5, 2, 1.2], [5.2, 2, 0.9],
+      [-5.0, 14, 1.05], [5.6, 15, 1.15], [-12.5, 1, 1.3], [12.5, 3, 1.25]
+    ];
+    treeCoords.forEach(([tx, tz, sc]) => addBlockTree(hoodSet, tx, 0, tz, sc));
+    worldSets.neighborhood = hoodSet;
+
+    // 3. Forest & World Set
+    const forestSet = new T.Group();
+    const grass = new T.Mesh(new T.BoxGeometry(60, 0.5, 70), new T.MeshStandardMaterial({ color: 0x1e462b, roughness: 0.9 }));
+    grass.position.y = -0.25;
+    grass.receiveShadow = true;
+    forestSet.add(grass);
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const tx = side * (4.2 + (i % 5) * 3.1);
+      const tz = -26 + i * 2.4;
+      addBlockTree(forestSet, tx, 0, tz, 1.0 + (i % 3) * 0.22, 0x4a3121, i % 4 === 0 ? 0x2f7d46 : 0x235c34);
+    }
+    worldSets.forest = forestSet;
+
+    // 4. Castle Set
+    const castleSet = new T.Group();
+    const stoneFloor = new T.Mesh(new T.BoxGeometry(44, 0.5, 60), new T.MeshStandardMaterial({ color: 0x474c59, roughness: 0.85 }));
+    stoneFloor.position.y = -0.25;
+    stoneFloor.receiveShadow = true;
+    const keepWall = new T.Mesh(new T.BoxGeometry(26, 10, 2.2), new T.MeshStandardMaterial({ color: 0x5c6273, roughness: 0.8 }));
+    keepWall.position.set(0, 4.8, -12);
+    keepWall.castShadow = true;
+    castleSet.add(stoneFloor, keepWall);
+    addBlockTree(castleSet, -8.5, 0, -5, 1.0, 0x4a3121, 0x2d663c);
+    addBlockTree(castleSet, 8.5, 0, -5, 1.0, 0x4a3121, 0x2d663c);
+    worldSets.castle = castleSet;
+
+    Object.values(worldSets).forEach((g) => {
+      g.visible = false;
+      worldGroup.add(g);
+    });
+
+    // Props
+    const goldMat = new T.MeshStandardMaterial({ color: 0xffc93c, metalness: 0.7, roughness: 0.25, emissive: 0x5c3d00, emissiveIntensity: 0.25 });
+    const coffin = new T.Mesh(new T.BoxGeometry(1.5, 0.85, 3.2), goldMat);
+    coffin.position.set(1.8, 0.45, 0.6);
+    coffin.castShadow = true;
+
+    const book = new T.Mesh(new T.BoxGeometry(1.1, 0.25, 1.45), new T.MeshStandardMaterial({ color: 0xffb703, emissive: 0xffaa00, emissiveIntensity: 0.45 }));
+    book.position.set(-1.5, 2.6, 1.5);
+
+    const sword = new T.Mesh(new T.BoxGeometry(0.18, 2.1, 0.45), new T.MeshStandardMaterial({ color: 0xfff3bf, metalness: 0.85, roughness: 0.15, emissive: 0xffcc33, emissiveIntensity: 0.3 }));
+    sword.position.set(1.4, 2.4, 1.6);
+    sword.rotation.z = -0.45;
+
+    const hourglass = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 1.1, 12), new T.MeshStandardMaterial({ color: 0x90e0ef, transparent: true, opacity: 0.75, roughness: 0.15 }));
+    hourglass.position.set(0.4, 2.1, 2.2);
+
+    const crownProp = new T.Mesh(new T.BoxGeometry(0.9, 0.45, 0.9), goldMat);
+    crownProp.position.set(0, 1.2, 2.0);
+
+    const car = new T.Group();
+    const carBody = new T.Mesh(new T.BoxGeometry(2.1, 0.85, 4.0), new T.MeshStandardMaterial({ color: 0xd9383a, roughness: 0.4 }));
+    carBody.position.y = 0.75;
+    carBody.castShadow = true;
+    const carTop = new T.Mesh(new T.BoxGeometry(1.7, 0.65, 2.0), new T.MeshStandardMaterial({ color: 0xb8292b, roughness: 0.4 }));
+    carTop.position.set(0, 1.45, -0.2);
+    car.add(carBody, carTop);
+    car.position.set(2.8, 0, 2.2);
+
+    const cake = new T.Group();
+    const tier1 = new T.Mesh(new T.BoxGeometry(1.3, 0.55, 1.3), new T.MeshStandardMaterial({ color: 0xffb3c6, roughness: 0.6 }));
+    tier1.position.y = 0.28;
+    const icing = new T.Mesh(new T.BoxGeometry(1.36, 0.18, 1.36), new T.MeshStandardMaterial({ color: 0xfff8f0, roughness: 0.5 }));
+    icing.position.y = 0.58;
+    cake.add(tier1, icing);
+    cake.position.set(-1.3, 0.4, 2.4);
+
+    propMeshes.coffin = coffin;
+    propMeshes.book = book;
+    propMeshes.sword = sword;
+    propMeshes.hourglass = hourglass;
+    propMeshes.crown = crownProp;
+    propMeshes.car = car;
+    propMeshes.cake = cake;
+
+    Object.values(propMeshes).forEach((m) => {
+      m.visible = false;
+      propsGroup.add(m);
+    });
+  }
+
+  function syncCharacterRig(id, cfg) {
+    if (!hasThree) return;
+    if (builtCharacters.has(id)) {
+      charsGroup.remove(builtCharacters.get(id).root);
+    }
+    const rig = createBlockCharacter(cfg);
+    builtCharacters.set(id, rig);
+    charsGroup.add(rig.root);
+  }
+
+  let activeCast = [];
+  let scenes = [];
+  let duration = 45;
+  let currentSec = 0;
+  let activeSceneIndex = 0;
+
+  function extractCustomNames(text) {
+    const matches = text.match(/[A-Z][a-z]{2,15}/g) || [];
+    const unique = [];
+    for (const word of matches) {
+      if (STOP_NAMES.has(word)) continue;
+      if (!unique.includes(word)) unique.push(word);
+      if (unique.length >= 4) break;
+    }
+    return unique;
+  }
+
+  function detectMoodFromText(text) {
+    const l = text.toLowerCase();
+    if (/cry|crying|tears|sad|grief/.test(l)) return 'crying';
+    if (/angry|furious|growl|roar|rage|blade|sword/.test(l)) return 'angry';
+    if (/shock|gasped|suddenly|freeze|glowing/.test(l)) return 'shocked';
+    if (/happy|laugh|birthday|cake|smile/.test(l)) return 'happy';
+    return 'determined';
+  }
+
+  function detectCast(text) {
+    const lower = text.toLowerCase();
+    const cast = [];
+    const customNames = extractCustomNames(text);
+    const leadName = customNames[0] || 'Lead Hero';
+    const pal0 = PALETTES[hashSeed(leadName) % PALETTES.length];
+    const styles = ['messy', 'short', 'long'];
+
+    cast.push({
+      id: 'hero',
+      name: leadName,
+      role: 'Lead',
+      bodyStyle: 'standard',
+      skin: pal0.skin,
+      shirt: pal0.shirt,
+      pants: pal0.pants,
+      hair: pal0.hair,
+      hairStyle: styles[hashSeed(leadName + 'h') % styles.length],
+      eyeColor: pal0.eye,
+      mood: detectMoodFromText(text),
+      pitch: 1.0,
+      rate: 1.0,
+      wings: 0,
+      hood: false,
+      crown: /king|queen|royal|crown/.test(lower)
+    });
+
+    customNames.slice(1).forEach((nm, idx) => {
+      const pal = PALETTES[(hashSeed(nm) + idx + 1) % PALETTES.length];
+      cast.push({
+        id: 'char_' + nm.toLowerCase(),
+        name: nm,
+        role: 'Character',
+        bodyStyle: idx % 2 === 0 ? 'standard' : 'tall',
+        skin: pal.skin,
+        shirt: pal.shirt,
+        pants: pal.pants,
+        hair: pal.hair,
+        hairStyle: styles[(idx + 1) % styles.length],
+        eyeColor: pal.eye,
+        mood: idx % 2 === 0 ? 'shocked' : 'determined',
+        pitch: Number((0.85 + ((idx * 0.14) % 0.45)).toFixed(2)),
+        rate: 0.96,
+        wings: 0,
+        hood: false,
+        crown: false
+      });
+    });
+
+    Object.entries(SPECIAL_ARCHETYPES).forEach(([key, arch]) => {
+      const regex =
+        key === 'reaper' ? /(reaper|death|grim)/ :
+        key === 'angel' ? /(angel|seraph|wing|wings)/ :
+        key === 'mom' ? /(mom|mother)/ :
+        key === 'wolf' ? /(wolf|wolves)/ :
+        key === 'dragon' ? /(dragon|dragons)/ :
+        /(knight|knights)/;
+      if (regex.test(lower) && !cast.some((c) => c.id === key)) {
+        const displayName =
+          key === 'reaper' ? 'Grim Reaper' :
+          key === 'angel' ? 'Six-Winged Angel' :
+          key === 'mom' ? 'Mom' :
+          key === 'wolf' ? 'Shadow Wolf' :
+          key === 'dragon' ? 'Ember Dragon' : 'Knight';
+        cast.push({
+          id: key,
+          name: displayName,
+          ...arch
+        });
+      }
+    });
+
+    return cast.slice(0, 5);
+  }
+
+  function detectEnvironment(line, index) {
+    const l = line.toLowerCase();
+    if (/house|houses|neighborhood|porch|living room|yard|home|suburb/.test(l)) return 'neighborhood';
+    if (/forest|tree|trees|woods|moss|canopy|jungle|wild/.test(l)) return 'forest';
+    if (/castle|knight|dragon|tower|throne|courtyard|royal/.test(l)) return 'castle';
+    if (/school|locker|hall|rooftop|street|city|sky|angel|reaper|coffin|car/.test(l)) return 'city';
+    const order = ['neighborhood', 'city', 'forest', 'castle'];
+    return order[index % order.length];
+  }
+
+  function detectProps(line) {
+    const l = line.toLowerCase();
+    const list = [];
+    if (/coffin/.test(l)) list.push('coffin');
+    if (/book/.test(l)) list.push('book');
+    if (/sword|blade/.test(l)) list.push('sword');
+    if (/hourglass|sand|time/.test(l)) list.push('hourglass');
+    if (/crown/.test(l)) list.push('crown');
+    if (/car|traffic|drive|street/.test(l)) list.push('car');
+    if (/cake|birthday|party/.test(l)) list.push('cake');
+    return list;
+  }
+
+  function detectSpeaker(line, cast) {
+    const l = line.toLowerCase();
+    for (const c of cast) {
+      const firstToken = c.name.toLowerCase().split(/\s+/)[0];
+      if (firstToken && new RegExp(`\b${firstToken}\b`).test(l)) {
+        return c.id;
+      }
+    }
+    if (/(reaper|death|coffin|hourglass)/.test(l) && cast.some((c) => c.id === 'reaper')) return 'reaper';
+    if (/(angel|wings|book|blade)/.test(l) && cast.some((c) => c.id === 'angel')) return 'angel';
+    if (/(mom|mother)/.test(l) && cast.some((c) => c.id === 'mom')) return 'mom';
+    if (/wolf/.test(l) && cast.some((c) => c.id === 'wolf')) return 'wolf';
+    if (/dragon/.test(l) && cast.some((c) => c.id === 'dragon')) return 'dragon';
+    return cast[0] ? cast[0].id : 'hero';
+  }
+
+  function renderCastUI() {
+    castListEl.innerHTML = '';
+    activeCast.forEach((c) => {
+      const card = document.createElement('div');
+      card.className = 'cast-card';
+      card.innerHTML = `
+        <div class="cast-top">
+          <div><span class="swatch" style="background:${c.shirt}"></span><strong>${c.name}</strong> <span style="color:#8ea0c2">(${c.role})</span></div>
+          <span style="color:#9eb0cf;font-size:11px">Voice Pitch ${c.pitch.toFixed(2)}</span>
+        </div>
+        <div class="cast-controls">
+          <div>
+            <label>Expression</label>
+            <select data-cid="${c.id}" data-field="mood">
+              ${['determined', 'happy', 'sad', 'crying', 'angry', 'shocked']
+                .map((m) => `<option value="${m}" ${c.mood === m ? 'selected' : ''}>${m}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div>
+            <label>Hair / Build</label>
+            <select data-cid="${c.id}" data-field="hairStyle">
+              ${['messy', 'short', 'long', 'none']
+                .map((h) => `<option value="${h}" ${c.hairStyle === h ? 'selected' : ''}>${h}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div>
+            <label>Outfit</label>
+            <input type="color" data-cid="${c.id}" data-field="shirt" value="${c.shirt}">
+          </div>
+          <div>
+            <label>Voice Pitch</label>
+            <input type="range" min="0.5" max="1.6" step="0.05" data-cid="${c.id}" data-field="pitch" value="${c.pitch}">
+          </div>
+        </div>
+      `;
+      castListEl.appendChild(card);
+    });
+
+    castListEl.querySelectorAll('select,input').forEach((el) => {
+      el.addEventListener('change', (e) => {
+        const cid = e.target.getAttribute('data-cid');
+        const field = e.target.getAttribute('data-field');
+        const item = activeCast.find((x) => x.id === cid);
+        if (!item) return;
+        item[field] = field === 'pitch' ? parseFloat(e.target.value) : e.target.value;
+        syncCharacterRig(item.id, item);
+        renderCastUI();
+        drawFrame(currentSec);
+      });
+    });
+  }
+
+  function renderScenesUI() {
+    sceneListEl.innerHTML = '';
+    scenes.forEach((sc, idx) => {
+      const div = document.createElement('div');
+      div.className = 'scene-item' + (idx === activeSceneIndex ? ' active' : '');
+      const spObj = activeCast.find((c) => c.id === sc.speaker);
+      div.innerHTML = `
+        <div>
+          <strong>Shot ${idx + 1}</strong> • <em>${sc.env.toUpperCase()}</em> • Voice: <strong>${spObj ? spObj.name : sc.speaker}</strong><br>
+          <span>${sc.text}</span>
+        </div>
+        <div class="scene-meta">${sc.start.toFixed(1)}s–${sc.end.toFixed(1)}s</div>
+      `;
+      sceneListEl.appendChild(div);
+    });
+  }
+
+  function buildWorld() {
+    duration = Math.min(60, Math.max(10, Number(durationEl.value) || 45));
+    const raw = (scriptEl.value || '').trim() || 'A brand new adventure starts now.';
+    const lines = raw
+      .split(/[.!?
+]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+
+    activeCast = detectCast(raw);
+    if (hasThree) {
+      charsGroup.clear();
+      builtCharacters.clear();
+      activeCast.forEach((c) => syncCharacterRig(c.id, c));
+    }
+
+    const weights = lines.map((l) => Math.max(3, l.split(/\s+/).length));
+    const totalW = weights.reduce((a, b) => a + b, 0);
+    let elapsed = 0;
+
+    scenes = lines.map((line, i) => {
+      const durSlice = (duration * weights[i]) / totalW;
+      const sc = {
+        index: i,
+        text: line,
+        words: line.split(/\s+/).filter(Boolean),
+        start: elapsed,
+        end: elapsed + durSlice,
+        env: detectEnvironment(line, i),
+        props: detectProps(line),
+        speaker: detectSpeaker(line, activeCast),
+        shotType: i % 3 === 0 ? 'tracking' : i % 3 === 1 ? 'closeup' : 'dramatic'
+      };
+      elapsed += durSlice;
+      return sc;
+    });
+
+    activeSceneIndex = 0;
+    renderCastUI();
+    renderScenesUI();
+    drawFrame(0);
+    statusEl.textContent = `Built ${activeCast.length} character(s) and ${scenes.length} scene(s) across ${duration}s.`;
+  }
+
+  function formatCaptions(sc, localRatio) {
+    const words = sc.words || [];
+    if (!words.length) return sc.text;
+    const activeWord = Math.min(words.length - 1, Math.floor(localRatio * words.length));
+    return words
+      .map((w, idx) => (idx === activeWord ? `<span class="hl">${w}</span>` : w))
+      .join(' ');
+  }
+
+  function drawFrame(sec) {
+    currentSec = Math.max(0, Math.min(duration, sec));
+    if (!scenes.length) return;
+
+    const idx = scenes.findIndex((s) => currentSec >= s.start && currentSec < s.end);
+    const sIdx = idx >= 0 ? idx : scenes.length - 1;
+    if (sIdx !== activeSceneIndex) {
+      activeSceneIndex = sIdx;
+      renderScenesUI();
+    }
+    const sc = scenes[sIdx];
+    const span = Math.max(0.01, sc.end - sc.start);
+    const localRatio = Math.min(1, Math.max(0, (currentSec - sc.start) / span));
+
+    shotLabelEl.textContent = `SHOT ${sIdx + 1}/${scenes.length}`;
+    tcEl.textContent = `${fmtTime(currentSec)} / ${fmtTime(duration)}`;
+    progressBarEl.style.width = `${((currentSec / duration) * 100).toFixed(1)}%`;
+    captionEl.innerHTML = formatCaptions(sc, localRatio);
+
+    if (!hasThree) {
+      fallbackCtx.fillStyle = sc.env === 'forest' ? '#102418' : sc.env === 'castle' ? '#1e1928' : '#121826';
+      fallbackCtx.fillRect(0, 0, viewCanvas.width, viewCanvas.height);
+      fallbackCtx.fillStyle = '#ffffff';
+      fallbackCtx.font = 'bold 18px system-ui';
+      fallbackCtx.textAlign = 'center';
+      fallbackCtx.fillText(`${sc.env.toUpperCase()} • ${sc.speaker.toUpperCase()}`, viewCanvas.width / 2, viewCanvas.height * 0.42);
+      return;
+    }
+
+    Object.entries(worldSets).forEach(([k, grp]) => {
+      grp.visible = k === sc.env;
+    });
+
+    if (sc.env === 'neighborhood') {
+      scene.background.setHex(0x5688c7);
+      scene.fog.color.setHex(0x5688c7);
+      sunLight.color.setHex(0xfff5d6);
+    } else if (sc.env === 'forest') {
+      scene.background.setHex(0x162b22);
+      scene.fog.color.setHex(0x162b22);
+      sunLight.color.setHex(0xd9f2c4);
+    } else if (sc.env === 'castle') {
+      scene.background.setHex(0x261d2e);
+      scene.fog.color.setHex(0x261d2e);
+      sunLight.color.setHex(0xffb36b);
+    } else {
+      const golden = sIdx >= Math.floor(scenes.length * 0.6);
+      scene.background.setHex(golden ? 0x5c3624 : 0x1b2336);
+      scene.fog.color.setHex(golden ? 0x5c3624 : 0x1b2336);
+      sunLight.color.setHex(golden ? 0xffc278 : 0xfff0d4);
+    }
+
+    Object.entries(propMeshes).forEach(([k, mesh]) => {
+      mesh.visible = sc.props.includes(k);
+      if (mesh.visible) {
+        if (k === 'book' || k === 'crown') {
+          mesh.position.y = 2.4 + Math.sin(currentSec * 3) * 0.12;
+          mesh.rotation.y = currentSec * 0.9;
+        }
+      }
+    });
+
+    const count = Math.max(1, activeCast.length);
+    activeCast.forEach((c, cIdx) => {
+      const rig = builtCharacters.get(c.id);
+      if (!rig) return;
+      const spread = (cIdx - (count - 1) / 2) * 2.2;
+      const isSpeaking = c.id === sc.speaker;
+      const walkPhase = currentSec * 5.2 + cIdx * 1.4;
+
+      rig.root.position.set(
+        spread + Math.sin(currentSec * 0.8 + cIdx) * 0.25,
+        c.cfg.wings >= 4 && isSpeaking ? 1.4 + Math.abs(Math.sin(currentSec * 2)) * 0.8 : 0,
+        (cIdx % 2 === 0 ? 0.5 : -1.2) + (isSpeaking ? 0.9 : 0)
+      );
+      rig.root.rotation.y = Math.sin(currentSec * 0.6 + cIdx) * 0.25;
+
+      rig.leftLeg.rotation.x = Math.sin(walkPhase) * 0.45;
+      rig.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.45;
+      rig.leftArm.rotation.x = -Math.sin(walkPhase) * 0.4 + (isSpeaking ? -0.35 : 0);
+      rig.rightArm.rotation.x = Math.sin(walkPhase) * 0.4 + (isSpeaking ? -0.55 : 0);
+      rig.headPivot.rotation.y = Math.sin(currentSec * 1.5 + cIdx) * 0.22;
+      rig.headPivot.rotation.x = isSpeaking ? Math.sin(currentSec * 9) * 0.08 : 0;
+      if (rig.wingGroup) {
+        rig.wingGroup.rotation.y = Math.sin(currentSec * 6) * 0.22;
+      }
+    });
+
+    const mode = camStyleEl.value;
+    const leadRig = builtCharacters.get(sc.speaker) || builtCharacters.get('hero');
+    const focusX = leadRig ? leadRig.root.position.x : 0;
+    const focusY = leadRig ? leadRig.root.position.y + 2.3 : 2.1;
+    const focusZ = leadRig ? leadRig.root.position.z : 0;
+
+    if (sc.shotType === 'closeup' || mode === 'dramatic') {
+      const dist = mode === 'dramatic' ? 4.4 : 5.2;
+      const yLift = mode === 'dramatic' ? -0.45 + Math.sin(localRatio * Math.PI) * 1.6 : 0.45;
+      camera.position.set(
+        focusX + Math.sin(currentSec * 1.1) * 1.1,
+        Math.max(1.0, focusY + yLift),
+        focusZ + dist - localRatio * 0.7
+      );
+    } else if (sc.shotType === 'dramatic') {
+      camera.position.set(focusX + Math.cos(currentSec * 0.9) * 3.2, 1.15, focusZ + 6.4);
+    } else {
+      camera.position.set(
+        Math.sin(currentSec * 0.65) * 2.4,
+        2.45 + Math.sin(currentSec * 1.2) * 0.2,
+        7.8 - localRatio * 1.2
+      );
+    }
+
+    camera.lookAt(focusX, focusY, focusZ);
+    renderer.render(scene, camera);
+  }
+
+  function fmtTime(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  }
+
+  let soundOn = true;
+  let audioCtx = null;
+  let masterGain = null;
+  let streamDest = null;
+
+  function ensureAudio() {
+    if (audioCtx) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    audioCtx = new Ctx();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = soundOn ? 0.25 : 0;
+    masterGain.connect(audioCtx.destination);
+    if (typeof audioCtx.createMediaStreamDestination === 'function') {
+      streamDest = audioCtx.createMediaStreamDestination();
+      masterGain.connect(streamDest);
+    }
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 55;
+    g.gain.value = 0.06;
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start();
+  }
+
+  function playBeatSound(idx) {
+    if (!audioCtx || !soundOn) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = idx % 2 === 0 ? 'sine' : 'sawtooth';
+    osc.frequency.setValueAtTime(idx >= scenes.length - 2 ? 120 : 88, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.7);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.14, now + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.8);
+  }
+
+  function speakLine(sc) {
+    if (!soundOn || !('speechSynthesis' in window)) return;
+    const charObj = activeCast.find((c) => c.id === sc.speaker) || activeCast[0];
+    try {
+      const u = new SpeechSynthesisUtterance(sc.text);
+      u.pitch = charObj ? charObj.pitch : 1.0;
+      u.rate = charObj ? charObj.rate : 1.0;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } catch (_) {}
+  }
+
+  let playing = false;
+  let recording = false;
+  let startMs = 0;
+  let rafId = 0;
+  let lastSpokenIdx = -1;
+  let recorder = null;
+  let chunks = [];
+  let lastVideoUrl = null;
+  let lastVideoExt = 'webm';
+
+  function setBusy(busy) {
+    generateBtn.disabled = busy;
+    playBtn.disabled = busy;
+    renderBtn.disabled = busy;
+    durationEl.disabled = busy;
+    camStyleEl.disabled = busy;
+    stopBtn.disabled = !busy;
+  }
+
+  function loop() {
+    if (!playing) return;
+    const elapsedSec = (performance.now() - startMs) / 1000;
+    if (elapsedSec >= duration) {
+      drawFrame(duration);
+      stopPlayback();
+      return;
+    }
+    drawFrame(elapsedSec);
+    if (activeSceneIndex !== lastSpokenIdx) {
+      lastSpokenIdx = activeSceneIndex;
+      const sc = scenes[activeSceneIndex];
+      if (sc) {
+        speakLine(sc);
+        if (activeSceneIndex > 0) playBeatSound(activeSceneIndex);
+      }
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function startPlayback() {
+    if (!scenes.length) buildWorld();
+    ensureAudio();
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    playing = true;
+    lastSpokenIdx = -1;
+    startMs = performance.now();
+    setBusy(true);
+    badgeEl.className = recording ? 'pill rec' : 'pill live';
+    modeLabelEl.textContent = recording ? '9:16 // RECORDING' : '9:16 // PREVIEW';
+    statusEl.textContent = recording
+      ? 'Rendering video in real time. Keep this tab open until complete…'
+      : 'Playing 3D story preview…';
+    loop();
+  }
+
+  function stopPlayback() {
+    playing = false;
+    cancelAnimationFrame(rafId);
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    setBusy(false);
+
+    if (recording && recorder && recorder.state !== 'inactive') {
+      modeLabelEl.textContent = '9:16 // SAVING';
+      statusEl.textContent = 'Finalizing exported video…';
+      recorder.stop();
+    } else {
+      badgeEl.className = 'pill';
+      modeLabelEl.textContent = '9:16 // READY';
+      statusEl.textContent = 'Playback stopped.';
+    }
+  }
+
+  presetEl.addEventListener('change', () => {
+    const chosen = PRESETS[presetEl.value];
+    if (chosen) {
+      scriptEl.value = chosen;
+      buildWorld();
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    scriptEl.value = '';
+    scriptEl.focus();
+    statusEl.textContent = 'Cleared prompt. Write any story and click Generate Story World.';
+  });
+
+  generateBtn.addEventListener('click', buildWorld);
+  playBtn.addEventListener('click', startPlayback);
+  stopBtn.addEventListener('click', stopPlayback);
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = 'Audio: ' + (soundOn ? 'On' : 'Off');
+    if (masterGain && audioCtx) {
+      masterGain.gain.setTargetAtTime(soundOn ? 0.25 : 0, audioCtx.currentTime, 0.03);
+    }
+    if (!soundOn && 'speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!lastVideoUrl) return;
+    const a = document.createElement('a');
+    a.href = lastVideoUrl;
+    a.download = `blockforge-3d-short.${lastVideoExt}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    statusEl.textContent = 'Downloaded your video file.';
+  });
+
+  renderBtn.addEventListener('click', () => {
+    buildWorld();
+    if (typeof viewCanvas.captureStream !== 'function' || typeof window.MediaRecorder === 'undefined') {
+      statusEl.textContent = 'MediaRecorder video export is not available in this browser.';
+      return;
+    }
+    ensureAudio();
+    const vStream = viewCanvas.captureStream(30);
+    const tracks = [...vStream.getVideoTracks()];
+    if (soundOn && streamDest && streamDest.stream && streamDest.stream.getAudioTracks().length) {
+      tracks.push(streamDest.stream.getAudioTracks()[0]);
+    }
+    const combined = new MediaStream(tracks);
+    const mimeList = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    const mime = mimeList.find((m) => MediaRecorder.isTypeSupported(m));
+    chunks = [];
+    try {
+      recorder = new MediaRecorder(combined, mime ? { mimeType: mime } : undefined);
+    } catch (err) {
+      statusEl.textContent = 'Could not start recorder: ' + err.message;
+      return;
+    }
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      const type = recorder.mimeType || mime || 'video/webm';
+      const blob = new Blob(chunks, { type });
+      if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+      lastVideoUrl = URL.createObjectURL(blob);
+      lastVideoExt = type.includes('mp4') ? 'mp4' : 'webm';
+      downloadBtn.disabled = false;
+      recording = false;
+      badgeEl.className = 'pill';
+      modeLabelEl.textContent = '9:16 // READY';
+      const a = document.createElement('a');
+      a.href = lastVideoUrl;
+      a.download = `blockforge-3d-short.${lastVideoExt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      statusEl.textContent = 'Video exported! (Browser TTS voices may not be captured inside MediaRecorder—use screen recording if you want spoken voice baked into the file.)';
+    };
+
+    recording = true;
+    recorder.start(250);
+    startPlayback();
+  });
+
+  buildWorld();
+})();
+</script>
+</body>
+</html>
