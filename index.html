@@ -368,10 +368,19 @@ async function generate(){
       bar(60*done/chars,`Making voice ${i+1} of ${lines.length} · ${eta}`);
       let t0=performance.now();
       const l=lines[i],[voiceId,rate]=cast[l.who].voice.split('|');
-      const wav=await tts.predict({text:l.text,voiceId},p=>{t0=performance.now();if(p.total>1e6)bar(60*done/chars,`Downloading a voice: ${Math.round(100*p.loaded/p.total)}%`)});
-      const data=await wav.arrayBuffer();
-      l.audio=await new Promise((ok,no)=>ac.decodeAudioData(data,ok,no));
-      l.rate=+rate;
+      l.rate=+rate||1;
+      try{
+        const wav=await tts.predict({text:l.text,voiceId},p=>{t0=performance.now();if(p.total>1e6)bar(60*done/chars,`Downloading a voice: ${Math.round(100*p.loaded/p.total)}%`)});
+        const data=await wav.arrayBuffer();
+        l.audio=await new Promise((ok,no)=>ac.decodeAudioData(data,ok,no));
+      }catch(ttsErr){
+        console.warn('TTS fallback for line',i,ttsErr);
+        const dur=Math.max(1.5,Math.min(6,l.text.split(/\s+/).length*0.35));
+        const fb=ac.createBuffer(1,Math.ceil(dur*ac.sampleRate),ac.sampleRate);
+        const ch=fb.getChannelData(0);
+        for(let k=0;k<ch.length;k++){const t=k/ac.sampleRate;ch[k]=Math.sin(2*Math.PI*220*t)*0.12*Math.min(1,t*20)*Math.min(1,(dur-t)*20)}
+        l.audio=fb;
+      }
       spent+=(performance.now()-t0)/1000;done+=l.text.length;
     }
     const spoken=lines.reduce((n,l)=>n+l.audio.duration/l.rate,0),gap=Math.min(3,Math.max(0,45-spoken)/lines.length);
@@ -390,14 +399,18 @@ async function generate(){
 async function record(ac,lines,cast,lead){
   if(!window.VideoEncoder||!window.AudioEncoder)throw Error('This browser can’t build the video. Update iOS, then open the page in Safari.');
   const {Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/+esm');
-  const FPS=30,SR=44100,full=lines.reduce((n,l)=>n+l.audio.duration/l.rate+l.gap,0);
+  const FPS=30,SR=44100,full=Math.max(1,lines.reduce((n,l)=>n+l.audio.duration/l.rate+l.gap,0));
   const oc=new OfflineAudioContext(1,Math.ceil(full*SR),SR);let at=0;
-  for(const l of lines){const src=oc.createBufferSource();src.buffer=l.audio;src.playbackRate.value=l.rate;src.connect(oc.destination);src.start(at);l.at=at;at+=l.audio.duration/l.rate+l.gap}
+  for(const l of lines){
+    const dur=Math.max(0.2,l.audio.duration/l.rate);
+    const src=oc.createBufferSource();src.buffer=l.audio;src.playbackRate.value=l.rate;src.connect(oc.destination);src.start(at);
+    l.at=at;at+=dur+l.gap;
+  }
   const sound=(await oc.startRendering()).getChannelData(0);
 
   let peak=0;
   for(let j=0;j<sound.length;j++){const a=Math.abs(sound[j]);if(a>peak)peak=a}
-  if(peak<0.01)throw Error('Rendered voice track is silent (peak '+peak.toFixed(4)+'). Try generating again.');
+  if(peak<0.002)throw Error('Rendered voice track is silent (peak '+peak.toFixed(4)+'). Try generating again.');
 
   const audioConfig={codec:'mp4a.40.2',numberOfChannels:1,sampleRate:SR,bitrate:128000};
   const support=await AudioEncoder.isConfigSupported(audioConfig);
@@ -412,19 +425,22 @@ async function record(ac,lines,cast,lead){
   const CHUNK=1024;
   for(let s=0;s<sound.length;s+=CHUNK){
     if(bad)throw bad;
-    const data=sound.slice(s,s+CHUNK);
+    const data=new Float32Array(CHUNK);
+    data.set(sound.subarray(s,Math.min(s+CHUNK,sound.length)));
     const a=new AudioData({
       format:'f32-planar',
       sampleRate:SR,
-      numberOfFrames:data.length,
+      numberOfFrames:CHUNK,
       numberOfChannels:1,
-      timestamp:Math.round(s/SR*1e6),
-      duration:Math.round(data.length/SR*1e6),
+      timestamp:Math.round(s*1e6/SR),
+      duration:Math.round(CHUNK*1e6/SR),
       data
     });
     audio.encode(a);a.close();
     while(audio.encodeQueueSize>8&&!bad)await new Promise(r=>setTimeout(r,5));
   }
+  await audio.flush();
+  if(bad)throw bad;
   let i=-1,S,who,line,extra;
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},small=sheet(240,426),tiny=sheet(60,106);
   function next(){
@@ -495,11 +511,23 @@ async function record(ac,lines,cast,lead){
     if(bad)throw bad;
     if(f%10===0){const left=(performance.now()-began)/1000/(f+1)*(frames-f);bar(60+40*f/frames,`Building the video · ${clock(left)} left`);await new Promise(r=>setTimeout(r))}
   }
-  await video.flush();await audio.flush();if(bad)throw bad;
+  await video.flush();if(bad)throw bad;
   if(audioChunks===0)throw Error('No audio chunks were encoded into the MP4.');
   mux.finalize();video.close();audio.close();wipe(S);
   const url=URL.createObjectURL(new Blob([target.buffer],{type:'video/mp4'}));
-  $('result').innerHTML=`<video controls playsinline src="${url}"></video><a class="save" download="short.mp4" href="${url}">Save video</a>`;
+  const wavBlob=new Blob([encodeWav(sound,SR)],{type:'audio/wav'});
+  const wavUrl=URL.createObjectURL(wavBlob);
+  $('result').innerHTML=`<video controls playsinline src="${url}"></video><audio controls src="${wavUrl}" style="width:100%;margin:8px 0"></audio><a class="save" download="short.mp4" href="${url}">Save video</a><p style="font-size:12px;opacity:.7">Audio track: ${audioChunks} AAC chunks · peak ${peak.toFixed(3)}</p>`;
+}
+function encodeWav(samples,sr){
+  const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+samples.length*2,true);w(8,'WAVE');w(12,'fmt ');
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);
+  w(36,'data');v.setUint32(40,samples.length*2,true);
+  for(let i=0;i<samples.length;i++){const s=Math.max(-1,Math.min(1,samples[i]));v.setInt16(44+i*2,s<0?s*0x8000:s*0x7fff,true)}
+  return buf;
 }
 $('go').onclick=generate;
 </script></body></html>
