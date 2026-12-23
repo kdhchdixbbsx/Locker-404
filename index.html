@@ -400,8 +400,19 @@ async function record(ac,lines,cast,lead){
   video.configure({codec:'avc1.4d001f',width:720,height:1280,bitrate:4e6,framerate:FPS});
   const audio=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:fail});
   audio.configure({codec:'mp4a.40.2',numberOfChannels:1,sampleRate:SR,bitrate:128000});
-  for(let s=0;s<sound.length;s+=SR){
-    const data=sound.slice(s,s+SR),a=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:data.length,numberOfChannels:1,timestamp:Math.round(s/SR*1e6),data});
+  const CHUNK=1024;
+  for(let s=0;s<sound.length;s+=CHUNK){
+    if(bad)throw bad;
+    const data=sound.slice(s,s+CHUNK);
+    const a=new AudioData({
+      format:'f32-planar',
+      sampleRate:SR,
+      numberOfFrames:data.length,
+      numberOfChannels:1,
+      timestamp:Math.round(s/SR*1e6),
+      duration:Math.round(data.length/SR*1e6),
+      data
+    });
     audio.encode(a);a.close();
   }
   let i=-1,S,who,line,extra;
