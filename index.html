@@ -11,7 +11,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt" placeholder="Type any story idea or prompt (e.g. a raccoon detective and a robot chef at midnight)..."></textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 20 · Rich Cars, Streets, Towers, Houses, Skylines & Cities · Blocky Style · 9:16 HD</p>
+<p style="font-size:12px;opacity:.6">Version 21 · Embedded Video Audio · Rich Cars, Streets, Towers, Houses, Skylines & Cities · Blocky Style · 9:16 HD</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -686,13 +686,12 @@ async function record(ac,lines,cast,lead){
     if(bad)throw bad;
     if(f%10===0){const left=(performance.now()-began)/1000/(f+1)*(frames-f);bar(60+40*f/frames,`Building the video · ${clock(left)} left`);await new Promise(r=>setTimeout(r))}
   }
-  await video.flush();if(bad)throw bad;
+  await Promise.all([video.flush(), audio.flush()]);
+  if(bad)throw bad;
   if(audioChunks===0)throw Error('No audio chunks were encoded into the MP4.');
   mux.finalize();video.close();audio.close();wipe(S);
   const url=URL.createObjectURL(new Blob([target.buffer],{type:'video/mp4'}));
-  const wavBlob=new Blob([encodeWav(sound,SR)],{type:'audio/wav'});
-  const wavUrl=URL.createObjectURL(wavBlob);
-  $('result').innerHTML=`<video controls playsinline src="${url}"></video><audio controls src="${wavUrl}" style="width:100%;margin:8px 0"></audio><a class="save" download="short.mp4" href="${url}">Save video</a><p style="font-size:12px;opacity:.7">Audio track: ${audioChunks} AAC chunks · peak ${peak.toFixed(3)}</p>`;
+  $('result').innerHTML=`<video controls playsinline autoplay src="${url}"></video><a class="save" download="short.mp4" href="${url}">Save video</a><p style="font-size:12px;opacity:.7">Audio embedded inside MP4 video (${audioChunks} AAC chunks)</p>`;
 }
 function encodeWav(samples,sr){
   const buf=new ArrayBuffer(44+samples.length*2),v=new DataView(buf);
