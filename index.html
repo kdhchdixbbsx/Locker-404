@@ -6,9 +6,11 @@ body{margin:0 auto;max-width:460px;padding:14px;background:#0c0e14;color:#eef;fo
 textarea,input,button,a.save{box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #343b49;background:#151922;color:#fff;font:16px system-ui}
 textarea{min-height:110px}button{background:#e0474c;border:0;font-weight:800}button:disabled{opacity:.5}
 canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;text-align:center;text-decoration:none}
+#out{display:block;width:auto;height:55vh;max-width:100%;margin:8px auto}
 </style></head><body>
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <button id="go">Generate</button>
+<p style="font-size:12px;opacity:.6">Version 7</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -16,7 +18,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VOICES={m:['en_US-ryan-low|1','en_US-ryan-low|1.13','en_US-ryan-low|0.9'],f:['en_US-amy-low|1','en_US-amy-low|1.12','en_US-amy-low|0.92']};
+const VOICES={m:['en_US-ryan-low|1','en_US-danny-low|1','en_US-ryan-low|1.15'],f:['en_US-amy-low|1','en_US-kathleen-low|1','en_US-amy-low|1.14']};
 let tts;
 const clock=s=>`${Math.floor(Math.ceil(s)/60)}:${String(Math.ceil(s)%60).padStart(2,'0')}`;
 function bar(pct,text){$('bar').hidden=false;$('bar').value=pct;$('status').textContent=`${Math.round(pct)}% · ${text}`}
@@ -85,6 +87,7 @@ function face(reaper,angry){
 }
 
 function makeChar(d,angry){
+  if(d.body&&d.body!=='person')return makeThing(d);
   const c=new THREE.Group(),reaper=d.extra==='reaper',angel=d.extra==='angel',shirt=reaper?'#0b0a10':d.shirt,skin=reaper?'#050408':d.skin,hair=reaper?shirt:d.hair,gold='#ffc93c',long=d.voice.includes('amy');
   const limb=(x,y,w,h,col,end)=>{const g=new THREE.Group();g.position.set(x,y,0);box(g,w,h,w*1.15,col,0,-h/2,0);box(g,w*1.06,.34,w*1.3,end,0,-h+.1,.05);c.add(g);return g};
   c.legs=[-.36,.36].map(x=>limb(x,1.35,.62,1.35,reaper?shirt:d.pants,reaper?shirt:'#17141c'));
@@ -258,6 +261,56 @@ function makeSet(place,time){
   return S;
 }
 
+const pick=(v,list,d)=>list.includes(v)?v:d, hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d;
+async function aiStory(idea){
+  const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a complete story with a hook, rising trouble, a surprise twist and an ending. Reply with JSON only:
+{"cast":[{"name":"","body":"person|wall|ball|box|animal|robot","gender":"m|f","skin":"#hex","shirt":"#hex","pants":"#hex","hair":"#hex","extra":"none|halo|angel|reaper|crown"}],
+"lines":[{"who":"cast name or narrator","onscreen":"cast name shown","text":"","setting":"city|school|bedroom|hospital|forest|rooftop|heaven|space|beach|street|cave|desert|snow","time":"day|sunset|night","shot":"wide|medium|close","action":"idle|walk|jump|shake|fall"}]}
+Rules: 2-4 invented characters. If the idea is about an object or animal, make it a talking character with the matching body, and use its color as shirt. Exactly 12 lines of 11-15 words each, mostly dialogue. Use at least 4 different settings.`;
+  for(let n=0;n<3;n++){
+    try{
+      const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),90000);
+      const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys},{role:'user',content:idea}]})});
+      const t=(await r.json()).choices[0].message.content;clearTimeout(timer);
+      const story=clean(JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)));
+      if(story.lines.length>=8)return story;
+    }catch(e){}
+    $('status').textContent=`The story writer is busy, trying again (${n+2} of 3)…`;
+    await new Promise(f=>setTimeout(f,16000));
+  }
+  return null;
+}
+function clean(j){
+  const cast={},count={m:Math.floor(Math.random()*3),f:Math.floor(Math.random()*3)};
+  const make=(c,name)=>{const g=c.gender==='f'?'f':'m',extra=pick(c.extra,['halo','angel','reaper','crown'],'none');
+    return cast[name]={name,extra,body:pick(c.body,['wall','ball','box','animal','robot'],'person'),voice:VOICES[g][count[g]++%VOICES[g].length],skin:hex(c.skin,'#e8b48c'),shirt:hex(c.shirt,'#3b82c4'),pants:hex(c.pants,'#2a2d3a'),hair:hex(c.hair,'#2b1b12')}};
+  (j.cast||[]).forEach(c=>c.name&&make(c,String(c.name)));
+  if(!Object.keys(cast).length)make({},'Sam');
+  const lines=j.lines.filter(l=>l&&l.text).slice(0,14).map(l=>{
+    const who=cast[l.who]?l.who:'narrator',onscreen=cast[l.onscreen]?l.onscreen:cast[who]?who:Object.keys(cast)[0];
+    return{who,onscreen,text:String(l.text).slice(0,250),setting:pick(l.setting,'city school bedroom hospital forest rooftop heaven space beach street cave desert snow'.split(' '),'city'),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle')};
+  });
+  const list=Object.values(cast);
+  if(lines.some(l=>l.who==='narrator'))cast.narrator={voice:'en_GB-alan-low|1'};
+  return{cast:list.concat(cast.narrator?[{...cast.narrator,name:'narrator'}]:[]),lines};
+}
+function makeThing(d){
+  const c=new THREE.Group(),b=d.body,col=d.shirt;
+  const part=(x,y,w,h,colr)=>{const g=new THREE.Group();g.position.set(x,y,0);box(g,w,h,w,colr,0,-h/2,0);c.add(g);return g};
+  c.legs=[-.55,.55].map(x=>part(x,1.1,.4,1.1,d.pants));
+  c.arms=[-1.6,1.6].map(x=>part(x,2.9,.3,1.3,d.pants));
+  let z=.66;
+  if(b==='ball'){ball(c,1.4,col,0,2.5,0);z=1.42}
+  else if(b==='animal'){box(c,1.7,1.5,1.1,col,0,1.85,-.1);box(c,1.8,1.5,1.3,col,0,3.3,0);[-.6,.6].forEach(x=>cone(c,.35,.8,col,x,4.3,0));box(c,.8,.5,.3,'#f4e6d8',0,3,.7);box(c,.25,.25,1.4,col,0,1.6,-1.2).rotation.x=.6;z=.67}
+  else{
+    const body=box(c,2.6,3,1.2,col,0,2.5,0);
+    if(b==='wall'){body.material.color.set('#fff');body.material.map=paint(256,256,x=>{x.fillStyle='#d9cfc0';x.fillRect(0,0,256,256);x.fillStyle=col;for(let y=0;y<8;y++)for(let k=-1;k<4;k++)x.fillRect(k*64+(y%2)*32+2,y*32+2,60,28)})}
+    if(b==='robot'){box(c,.1,.8,.1,'#888',0,4.4,0);ball(c,.2,'#ff3040',0,4.85,0,true);box(c,1.4,.7,.1,'#2b3a4a',0,1.8,.62)}
+  }
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(1.6,1.6),new THREE.MeshBasicMaterial({map:face(false,false),transparent:true,depthWrite:false}));f.position.set(0,3.1,z);c.add(f);
+  c.mouth=box(c,.45,.09,.05,'#5a1c22',0,2.55,z+.03,true);
+  return c;
+}
 async function generate(){
   const idea=$('prompt').value.trim();
   if(!idea){$('status').textContent='Add a story idea first.';return}
@@ -268,7 +321,10 @@ async function generate(){
       $('status').textContent='Loading the voice engine…';
       tts=await import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm');
     }
-    const story=writeStory(idea),cast={},lines=story.lines;
+    const scripted=(idea.match(/^[\w ]{1,20}:/gm)||[]).length>1;
+    $('status').textContent='Writing your story…';
+    const ai=scripted?null:await aiStory(idea),story=ai||writeStory(idea),cast={},lines=story.lines;
+    const basic=!scripted&&!ai;
     story.cast.forEach(c=>cast[c.name]=c);
     const chars=lines.reduce((n,l)=>n+l.text.length,0);let done=0,spent=0;
     for(let i=0;i<lines.length;i++){
@@ -282,11 +338,15 @@ async function generate(){
       l.rate=+rate;
       spent+=(performance.now()-t0)/1000;done+=l.text.length;
     }
-    const spoken=lines.reduce((n,l)=>n+l.audio.duration/l.rate,0),gap=Math.min(1.5,Math.max(0,45-spoken)/lines.length);
+    const spoken=lines.reduce((n,l)=>n+l.audio.duration/l.rate,0),gap=Math.min(3,Math.max(0,45-spoken)/lines.length);
     lines.forEach(l=>l.gap=gap);
     await ac.resume();
+    out.scrollIntoView({block:'center'});
+    let lock;try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+    let hidden=false;const watch=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',watch);
     await record(ac,lines,cast,story.cast[0]);
-    $('bar').value=100;$('status').textContent='Done. Change the prompt and tap Generate for another.';
+    document.removeEventListener('visibilitychange',watch);if(lock)lock.release();
+    $('bar').value=100;$('status').textContent=hidden?'The screen was left during recording, so the video may freeze. Tap Generate again.':basic?'Done, but the AI writer was unavailable, so this used the basic story.':'Done. Change the prompt and tap Generate for another.';
   }catch(e){$('status').textContent='Error: '+e.message}
   ac.close();if($('status').textContent.startsWith('Error'))$('bar').hidden=true;$('go').disabled=false;
 }
@@ -312,7 +372,7 @@ function record(ac,lines,cast,lead){
       wipe(S);S=makeSet(line.setting,line.time);
       const d=cast[line.onscreen]||cast[line.who]||lead;
       const angry=/!|never|not|death|die/i.test(line.text);who=makeChar(d,angry);S.add(who);prop(S,line.text);
-      const other=Object.values(cast).find(c=>c!==d);
+      const other=Object.values(cast).find(c=>c!==d&&c.extra);
       extra=null;if(other){const o=extra=makeChar(other);o.position.set(i%2?2:-2,0,-2.5);o.rotation.y=i%2?-.4:.4;S.add(o)}
       const src=ac.createBufferSource();src.buffer=line.audio;src.playbackRate.value=line.rate;src.connect(dest);src.connect(ac.destination);
       start=ac.currentTime;src.start();
