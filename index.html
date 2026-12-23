@@ -11,7 +11,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 11</p>
+<p style="font-size:12px;opacity:.6">Version 12</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -394,15 +394,36 @@ async function record(ac,lines,cast,lead){
   const oc=new OfflineAudioContext(1,Math.ceil(full*SR),SR);let at=0;
   for(const l of lines){const src=oc.createBufferSource();src.buffer=l.audio;src.playbackRate.value=l.rate;src.connect(oc.destination);src.start(at);l.at=at;at+=l.audio.duration/l.rate+l.gap}
   const sound=(await oc.startRendering()).getChannelData(0);
+
+  let peak=0;
+  for(let j=0;j<sound.length;j++){const a=Math.abs(sound[j]);if(a>peak)peak=a}
+  if(peak<0.01)throw Error('Rendered voice track is silent (peak '+peak.toFixed(4)+'). Try generating again.');
+
+  const audioConfig={codec:'mp4a.40.2',numberOfChannels:1,sampleRate:SR,bitrate:128000};
+  const support=await AudioEncoder.isConfigSupported(audioConfig);
+  if(!support.supported)throw Error('Your browser does not support AAC (mp4a.40.2) encoding for MP4 audio.');
+
   const target=new ArrayBufferTarget(),mux=new Muxer({target,fastStart:'in-memory',video:{codec:'avc',width:720,height:1280},audio:{codec:'aac',numberOfChannels:1,sampleRate:SR}});
-  let bad;const fail=e=>bad=e;
+  let bad,audioChunks=0;const fail=e=>bad=e;
   const video=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:fail});
   video.configure({codec:'avc1.4d001f',width:720,height:1280,bitrate:4e6,framerate:FPS});
-  const audio=new AudioEncoder({output:(c,m)=>mux.addAudioChunk(c,m),error:fail});
-  audio.configure({codec:'mp4a.40.2',numberOfChannels:1,sampleRate:SR,bitrate:128000});
-  for(let s=0;s<sound.length;s+=SR){
-    const data=sound.slice(s,s+SR),a=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:data.length,numberOfChannels:1,timestamp:Math.round(s/SR*1e6),data});
+  const audio=new AudioEncoder({output:(c,m)=>{audioChunks++;mux.addAudioChunk(c,m)},error:fail});
+  audio.configure(audioConfig);
+  const CHUNK=1024;
+  for(let s=0;s<sound.length;s+=CHUNK){
+    if(bad)throw bad;
+    const data=sound.slice(s,s+CHUNK);
+    const a=new AudioData({
+      format:'f32-planar',
+      sampleRate:SR,
+      numberOfFrames:data.length,
+      numberOfChannels:1,
+      timestamp:Math.round(s/SR*1e6),
+      duration:Math.round(data.length/SR*1e6),
+      data
+    });
     audio.encode(a);a.close();
+    while(audio.encodeQueueSize>8&&!bad)await new Promise(r=>setTimeout(r,5));
   }
   let i=-1,S,who,line,extra;
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},small=sheet(240,426),tiny=sheet(60,106);
@@ -475,6 +496,7 @@ async function record(ac,lines,cast,lead){
     if(f%10===0){const left=(performance.now()-began)/1000/(f+1)*(frames-f);bar(60+40*f/frames,`Building the video · ${clock(left)} left`);await new Promise(r=>setTimeout(r))}
   }
   await video.flush();await audio.flush();if(bad)throw bad;
+  if(audioChunks===0)throw Error('No audio chunks were encoded into the MP4.');
   mux.finalize();video.close();audio.close();wipe(S);
   const url=URL.createObjectURL(new Blob([target.buffer],{type:'video/mp4'}));
   $('result').innerHTML=`<video controls playsinline src="${url}"></video><a class="save" download="short.mp4" href="${url}">Save video</a>`;
