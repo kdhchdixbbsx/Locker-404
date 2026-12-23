@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Story Shorts Maker</title>
 <style>
 body{margin:0 auto;max-width:460px;padding:14px;background:#0c0e14;color:#eef;font:15px system-ui}
@@ -11,7 +11,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 12</p>
+<p style="font-size:12px;opacity:.6">Version 13 · 9:16 HD · Up to 60s</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -24,10 +24,10 @@ let tts;
 const clock=s=>`${Math.floor(Math.ceil(s)/60)}:${String(Math.ceil(s)%60).padStart(2,'0')}`;
 function bar(pct,text){$('bar').hidden=false;$('bar').value=pct;$('status').textContent=`${Math.round(pct)}% · ${text}`}
 const out=$('out'),g=out.getContext('2d');
-const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(720,1280,false);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(720,1280,false);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.08;
 const cam=new THREE.PerspectiveCamera(45,9/16,.1,300);
 
-const PLACES={school:/\b(school|class|teacher|exam)s?\b/,bedroom:/\b(bed|sleep|woke|home|house|room)s?\b/,hospital:/\b(hospital|doctor|nurse|born)s?\b/,forest:/\b(forest|woods|tree|camp)s?\b/,rooftop:/\b(roof|jump|edge)s?\b/,heaven:/\b(heaven|angel|cloud|god)s?\b/,space:/\b(space|planet|alien|moon|rocket)s?\b/,beach:/\b(beach|ocean|sea|island)s?\b/,cave:/\b(cave|underground|hell|dungeon)s?\b/,desert:/\b(desert|sand)s?\b/,snow:/\b(snow|winter|ice|christmas)s?\b/,city:/\b(city|shop|office|car)s?\b/,street:/\b(street|road|walk)s?\b/};
+const PLACES={school:/\b(school|class|teacher|exam)s?\b/,bedroom:/\b(bed|sleep|woke|home|house|room)s?\b/,hospital:/\b(hospital|doctor|nurse|born)s?\b/,forest:/\b(forest|woods|tree|camp)s?\b/,rooftop:/\b(roof|jump|edge)s?\b/,heaven:/\b(heaven|angel|cloud|god)s?\b/,space:/\b(space|planet|alien|moon|rocket)s?\b/,beach:/\b(beach|ocean|sea|island)s?\b/,cave:/\b(cave|underground|hell|dungeon)s?\b/,desert:/\b(desert|sand)s?\b/,snow:/\b(snow|winter|ice|christmas)s?\b/,mountains:/\b(mountain|peak|cliff|hill|hike|valley)s?\b/,house:/\b(house|porch|yard|neighborhood|suburb|home)s?\b/,city:/\b(city|shop|office|car)s?\b/,street:/\b(street|road|walk)s?\b/};
 const find=(t,m,d)=>Object.keys(m).find(k=>m[k].test(t.toLowerCase()))||d;
 
 function writeStory(input){
@@ -62,7 +62,7 @@ function writeStory(input){
 }
 
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-const mat=(c,glow)=>glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshStandardMaterial({color:c,roughness:.6});
+const mat=(c,glow)=>glow?new THREE.MeshBasicMaterial({color:c}):new THREE.MeshStandardMaterial({color:c,roughness:.42,metalness:.1});
 function add(p,geo,c,x,y,z,glow){const m=new THREE.Mesh(geo,mat(c,glow));m.position.set(x,y,z);m.castShadow=m.receiveShadow=!glow;p.add(m);return m}
 function rbox(w,h,d){
   const r=Math.min(w,h,d)*.22,geo=new THREE.BoxGeometry(w,h,d,6,6,6),P=geo.attributes.position,N=geo.attributes.normal,v=new THREE.Vector3(),c=new THREE.Vector3(),half=new THREE.Vector3(w/2-r,h/2-r,d/2-r),low=half.clone().negate();
@@ -258,6 +258,19 @@ function decor(S,place,time,sky){
     many(10,(x,z,i)=>{const Z=z+1,h=2.5+i%3;cyl(.35,.4,h,'#2f7d46',x,h/2,Z);ball(S,.35,'#2f7d46',x,h,Z);[-1,1].forEach(s=>{flat(.8,.35,.35,'#2f7d46',x+s*.6,h*.55,Z);cyl(.22,.22,1.2,'#2f7d46',x+s*.95,h*.55+.5,Z)})});
     [[-14,11],[13,8]].forEach(([x,h])=>cone(S,h*.8,h,'#c89a55',x,h/2,-32).rotation.y=.78);
     many(16,(x,z,i)=>rock(.3+i%3*.2,'#a8764a',x*.8,.2,z+4));
+  }else if(place==='house'){
+    flat(9.5,5.2,6,'#e8dfd1',0,2.6,-12);
+    cone(S,8.4,4.2,'#7a352b',0,7.2,-12).rotation.y=.785;
+    flat(1.6,2.8,.2,'#5b3822',0,1.4,-8.95);ball(S,.12,'#f2c94c',.5,1.4,-8.8);
+    [-2.8,2.8].forEach(x=>{flat(1.8,1.8,.2,'#fff',x,3,-8.95);flat(1.4,1.4,.12,lit,x,3,-8.88,true);flat(.1,1.4,.15,'#fff',x,3,-8.82);flat(1.4,.1,.15,'#fff',x,3,-8.82)});
+    for(let x=-12;x<=12;x+=1.1)if(Math.abs(x)>1.8)flat(.28,1.2,.18,'#f4f1ea',x,.6,-5);
+    flat(24,.18,.12,'#f4f1ea',0,.95,-5);
+    flat(2.4,.08,5,'#c9c2b6',0,.04,-6.5);
+    many(10,(x,z,i)=>{const X=Math.sign(x)*(6.5+Math.abs(x)*.35);cyl(.3,.42,2.2,'#5a3b20',X,1.1,z);ball(S,1.7,['#2e7d32','#388e3c','#4caf50'][i%3],X,3.2,z)});
+  }else if(place==='mountains'){
+    for(let i=0;i<14;i++){const h=14+(i*7)%16,x=-52+i*8,z=-30-(i%3)*10,c=['#55606e','#495360','#626c78'][i%3];cone(S,10+i%4*2,h,c,x,h/2-1,z);cone(S,(10+i%4*2)*.36,h*.34,'#f5f8ff',x,h*.83-.9,z+.2)}
+    many(18,(x,z,i)=>{cyl(.2,.32,1.8,'#5b3a1e',x,.9,z);for(let k=0;k<3;k++)cone(S,1.5-k*.35,1.9,'#235c3a',x,2.4+k*1.1,z)});
+    many(14,(x,z,i)=>rock(.6+i%3*.4,'#6e7378',x,.3,z+2));
   }
 }
 function wipe(S){S&&S.traverse(o=>{o.geometry&&o.geometry.dispose();const m=o.material;if(m){m.map&&m.map.dispose();m.dispose()}});S&&S.background&&S.background.dispose&&S.background.dispose()}
@@ -275,7 +288,7 @@ function makeSet(place,time){
   const N=120,pts=new Float32Array(N*3);for(let i=0;i<N;i++)pts.set([(i*7.31%16)-8,i*3.17%9,-(i*5.77%9)],i*3);
   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pts,3));
   S.dust=new THREE.Points(pg,new THREE.PointsMaterial({color:place==='snow'?'#fff':'#ffd27a',size:place==='snow'?.14:.06,transparent:true,opacity:.8}));S.add(S.dust);
-  const floor={city:'#444a55',street:'#3b3f48',school:'#b9a27c',bedroom:'#7a5236',hospital:'#cfe0e0',forest:'#2f6b34',rooftop:'#55505c',heaven:'#fff7e6',space:'#5b5b66',beach:'#e8d08a',cave:'#3a322d',desert:'#d9a95a',snow:'#eef4ff'}[place]||'#555';
+  const floor={city:'#444a55',street:'#3b3f48',school:'#b9a27c',bedroom:'#7a5236',house:'#4a7c44',hospital:'#cfe0e0',forest:'#2f6b34',mountains:'#5a6258',rooftop:'#55505c',heaven:'#fff7e6',space:'#5b5b66',beach:'#e8d08a',cave:'#3a322d',desert:'#d9a95a',snow:'#eef4ff'}[place]||'#555';
   const tile=paint(256,256,x=>{x.fillStyle=floor;x.fillRect(0,0,256,256);for(let i=0;i<900;i++){x.fillStyle=i%2?'#0000001c':'#ffffff14';x.fillRect(i*97%256,i*57%256,4,4)}x.strokeStyle='#00000040';x.lineWidth=4;x.strokeRect(0,0,256,256)});
   tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(30,30);
   box(S,80,1,80,'#fff',0,-.5,-20).material.map=tile;
@@ -323,7 +336,7 @@ function clean(j){
   if(!Object.keys(cast).length)make({},'Sam');
   const lines=j.lines.filter(l=>l&&l.text).slice(0,14).map(l=>{
     const who=cast[l.who]?l.who:'narrator',onscreen=cast[l.onscreen]?l.onscreen:cast[who]?who:Object.keys(cast)[0];
-    return{who,onscreen,text:String(l.text).slice(0,250),setting:pick(l.setting,'city school bedroom hospital forest rooftop heaven space beach street cave desert snow'.split(' '),'city'),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle')};
+    return{who,onscreen,text:String(l.text).slice(0,250),setting:pick(l.setting,'city school bedroom house hospital forest mountains rooftop heaven space beach street cave desert snow'.split(' '),'city'),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle')};
   });
   const list=Object.values(cast);
   if(lines.some(l=>l.who==='narrator'))cast.narrator={voice:'en_GB-alan-low|1'};
@@ -383,7 +396,7 @@ async function generate(){
       }
       spent+=(performance.now()-t0)/1000;done+=l.text.length;
     }
-    const spoken=lines.reduce((n,l)=>n+l.audio.duration/l.rate,0),gap=Math.min(3,Math.max(0,45-spoken)/lines.length);
+    const spoken=lines.reduce((n,l)=>n+l.audio.duration/l.rate,0),targetDur=Math.min(60,Math.max(45,spoken+lines.length*0.6)),gap=Math.min(3,Math.max(0.25,(targetDur-spoken)/lines.length));
     lines.forEach(l=>l.gap=gap);
     await ac.resume();
     out.scrollIntoView({block:'center'});
@@ -401,9 +414,24 @@ async function record(ac,lines,cast,lead){
   const {Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/+esm');
   const FPS=30,SR=44100,full=Math.max(1,lines.reduce((n,l)=>n+l.audio.duration/l.rate+l.gap,0));
   const oc=new OfflineAudioContext(1,Math.ceil(full*SR),SR);let at=0;
+  const master=oc.createGain();master.gain.value=0.92;master.connect(oc.destination);
+  // Subtle ambient background music bed (gentle harmonic pad)
+  const bgGain=oc.createGain();bgGain.gain.value=0.045;bgGain.connect(master);
+  const bgNotes=[220,261.63,329.63,293.66];
+  for(let t=0;t<full;t+=4){
+    const freq=bgNotes[Math.floor(t/4)%bgNotes.length];
+    const osc=oc.createOscillator();osc.type='sine';osc.frequency.value=freq;
+    const eg=oc.createGain();eg.gain.setValueAtTime(0,t);eg.gain.linearRampToValueAtTime(1,t+0.8);eg.gain.linearRampToValueAtTime(0,Math.min(full,t+4));
+    osc.connect(eg);eg.connect(bgGain);osc.start(t);osc.stop(Math.min(full,t+4));
+  }
+  // Dialogue voices + gentle scene-transition chime SFX
   for(const l of lines){
     const dur=Math.max(0.2,l.audio.duration/l.rate);
-    const src=oc.createBufferSource();src.buffer=l.audio;src.playbackRate.value=l.rate;src.connect(oc.destination);src.start(at);
+    const sfx=oc.createOscillator();const sg=oc.createGain();
+    sfx.type='triangle';sfx.frequency.setValueAtTime(520,at);sfx.frequency.exponentialRampToValueAtTime(260,at+0.12);
+    sg.gain.setValueAtTime(0.06,at);sg.gain.exponentialRampToValueAtTime(0.001,at+0.14);
+    sfx.connect(sg);sg.connect(master);sfx.start(at);sfx.stop(at+0.15);
+    const src=oc.createBufferSource();src.buffer=l.audio;src.playbackRate.value=l.rate;src.connect(master);src.start(at);
     l.at=at;at+=dur+l.gap;
   }
   const sound=(await oc.startRendering()).getChannelData(0);
@@ -500,7 +528,7 @@ async function record(ac,lines,cast,lead){
     g.font='900 84px system-ui';g.textAlign='center';g.lineWidth=18;g.lineJoin='round';g.strokeStyle='#000';g.fillStyle=word.length>6?'#ffe234':'#fff';
     g.strokeText(word,0,0,560);g.fillText(word,0,0,560);g.restore();
   }
-  const frames=Math.floor(full*FPS),began=performance.now();next();
+  const frames=Math.min(60*FPS,Math.floor(full*FPS)),began=performance.now();next();
   for(let f=0;f<frames;f++){
     const now=f/FPS;
     while(i<lines.length-1&&now>=lines[i+1].at)next();
