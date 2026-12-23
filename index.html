@@ -12,7 +12,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 23</p>
+<p style="font-size:12px;opacity:.6">Version 25</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -117,6 +117,7 @@ function face(reaper,mood,girl,shut){
 
 function makeChar(d,mood){
   if(WHEELS.test(d.body)){const c=car(d.shirt);c.isCar=true;c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
+  if(/\b(cats?|kittens?)\b/i.test(d.body))return cat(d.shirt);
   if(PETS.test(d.body))return pet(d.body,d.shirt);
   if(d.parts){const c=fit(model(d.parts),4);
     const b=new THREE.Box3().setFromObject(c),h=b.max.y,z=b.max.z+.06;
@@ -188,7 +189,7 @@ function decor(S,place,time,sky){
   const many=(n,f)=>{for(let i=0;i<n;i++){const s=i%2?1:-1;f(s*(4.2+(i*3.7)%11),-5-(i*5.3)%30,i)}};
   const night=time==='night',lit=night?'#ffd97a':'#bfe4ff';
   const far=(m)=>{m.material.fog=false;return m};
-  const outdoor=!['arena','throne','academy','bedroom','hospital','school','cave','space'].includes(place);
+  const outdoor=!['cafe','arena','throne','academy','bedroom','hospital','school','cave','space'].includes(place);
   if(outdoor&&place!=='heaven'){
     far(ball(S,3,night?'#e8eeff':'#ffe9a0',11,time==='sunset'?9:24,-60,true));
     for(let i=0;i<7;i++)for(let k=0;k<4;k++)far(blob(2,night?'#2b2f55':time==='sunset'?'#f3a982':'#ffffff',-30+i*10+k*2,19+i%3*4+(k%2),-58,1.3,.6,.4,true));
@@ -331,11 +332,11 @@ function makeSet(place,time){
   const N=120,pts=new Float32Array(N*3);for(let i=0;i<N;i++)pts.set([(i*7.31%16)-8,i*3.17%9,-(i*5.77%9)],i*3);
   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pts,3));
   S.dust=new THREE.Points(pg,new THREE.PointsMaterial({color:place==='snow'?'#fff':'#ffd27a',size:place==='snow'?.14:.06,transparent:true,opacity:.8}));S.add(S.dust);
-  const floor={city:'#444a55',street:'#3b3f48',school:'#b9a27c',bedroom:'#7a5236',hospital:'#cfe0e0',forest:'#2f6b34',rooftop:'#55505c',heaven:'#fff7e6',space:'#5b5b66',beach:'#e8d08a',cave:'#3a322d',desert:'#d9a95a',snow:'#eef4ff',throne:'#6d6488',arena:'#d2ad72',academy:'#e9dfc8'}[place]||'#555';
+  const floor={city:'#444a55',street:'#3b3f48',school:'#b9a27c',bedroom:'#7a5236',hospital:'#cfe0e0',forest:'#2f6b34',rooftop:'#55505c',heaven:'#fff7e6',space:'#5b5b66',beach:'#e8d08a',cave:'#3a322d',desert:'#d9a95a',snow:'#eef4ff',throne:'#6d6488',arena:'#d2ad72',cafe:'#b0784a',academy:'#e9dfc8'}[place]||'#555';
   const tile=paint(256,256,x=>{x.fillStyle=floor;x.fillRect(0,0,256,256);for(let i=0;i<900;i++){x.fillStyle=i%2?'#0000001c':'#ffffff14';x.fillRect(i*97%256,i*57%256,4,4)}x.strokeStyle='#00000040';x.lineWidth=4;x.strokeRect(0,0,256,256)});
   tile.wrapS=tile.wrapT=THREE.RepeatWrapping;tile.repeat.set(30,30);
   box(S,80,1,80,'#fff',0,-.5,-20).material.map=tile;
-  place==='arena'?arena(S):place==='throne'||place==='academy'?hall(S,place):decor(S,place,time,sky);
+  place==='cafe'?cafe(S):place==='arena'?arena(S):place==='throne'||place==='academy'?hall(S,place):decor(S,place,time,sky);
   return S;
 }
 
@@ -350,7 +351,8 @@ function readStory(t){
   if(!lines.length)throw Error('The story reply was empty or cut off.');
   return{cast,lines};
 }
-const builtin=p=>/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
+const CAFE=/caf[eé]|coffee|bakery|diner|restaurant/i;
+const builtin=p=>CAFE.test(p)?'cafe':/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
 let designs={},props=[];
 const num=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
 function shape(g,q){
@@ -450,6 +452,61 @@ function pet(kind,color){
   oval(c,.22,col,0,1.9,-1.9,.9,cat?4:2.5,.9).rotation.x=-.6;
   c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.22,.07,.05,'#7a1f2b',0,1.9,1.82,true);c.isPet=true;return c;
 }
+function cat(color){
+  const c=new THREE.Group(),col=hex(color,'#e8943a'),dark='#'+new THREE.Color(col).multiplyScalar(.6).getHexString();
+  const oval=(p,r,cl,x,y,z,sx,sy,sz)=>{const m=ball(p,r,cl,x,y,z);m.scale.set(sx,sy,sz);return m};
+  oval(c,.75,col,0,1.15,-.55,.9,.9,1.55);oval(c,.5,'#fff3e2',0,1.15,.35,.85,1.1,.6);oval(c,.8,col,0,2.25,.55,1.15,.95,.95);
+  for(const z of [-.2,-.65,-1.1])ball(c,.2,dark,0,1.75,z).scale.set(3,.35,.6);
+  for(const s of [-1,1]){cone(c,.33,.7,col,s*.55,3.05,.45).rotation.z=-s*.3;cone(c,.18,.42,'#ff9db0',s*.53,2.98,.62).rotation.z=-s*.3;
+    oval(c,.2,'#9be04a',s*.36,2.35,1.22,1,1.15,.6);oval(c,.11,'#111111',s*.36,2.35,1.34,.5,1.3,.5);ball(c,.05,'#ffffff',s*.36+.06,2.43,1.4,true);
+    oval(c,.22,'#fff3e2',s*.17,1.93,1.24,1.1,.8,.7);for(let k=0;k<3;k++)box(c,.75,.025,.025,'#ffffff',s*.72,1.86+k*.11,1.3,true).rotation.z=s*(k-1)*.18}
+  cone(c,.1,.14,'#ff6f8b',0,2.08,1.4).rotation.x=Math.PI;
+  c.legs=[-.4,.4].map(x=>{const g=new THREE.Group();g.position.set(x,.95,0);for(const z of [.3,-1.2]){add(g,new THREE.CylinderGeometry(.18,.16,.85,14),col,0,-.42,z);oval(g,.22,'#fff3e2',0,-.85,z+.08,1,.6,1.3)}c.add(g);return g});
+  let y=1.3,z=-1.7;for(let k=0;k<9;k++){ball(c,.18,k>6?'#fff3e2':col,0,y,z);y+=.24;z-=Math.cos(k*.4)*.12}
+  c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.18,.06,.05,'#7a1f2b',0,1.74,1.34,true);c.isPet=true;return c;
+}
+const WANTED=/\b(building|skyscraper|tower|house|mansion|cabin|cottage|castle|palace|hotel|bank|hospital|school|church|library|museum|mall|shop|store|apartments?|office|factory)\b/i;
+let brief='';
+// the building named in the prompt, finished, in the colour asked for
+function landmark(){
+  const kind=brief.match(WANTED)[1].toLowerCase(),g=new THREE.Group();
+  const named={red:'#b03a2e',blue:'#3b6fb5',green:'#3f8f5a',yellow:'#e8c040',white:'#eeeae0',black:'#2b2b33',pink:'#e88aa8',purple:'#7a55a8',orange:'#d9822b',brown:'#8b5a3c',gold:'#d4a42a',glass:'#5aa9d6'};
+  const color=named[(brief.toLowerCase().match(/\b(red|blue|green|yellow|white|black|pink|purple|orange|brown|gold|glass)\b/)||[])[1]];
+  if(/castle|palace/.test(kind)){
+    const c=color||'#b9b4a8';box(g,8,5,3,c,0,2.5,0);box(g,2,3,.2,'#4a2e1e',0,1.5,1.55);
+    for(let x=-3.6;x<=3.6;x+=1.2)box(g,.7,.7,3,c,x,5.3,0);
+    for(const x of [-4.6,0,4.6]){const h=x?9:11,z=x?.4:-1.5;add(g,new THREE.CylinderGeometry(1.2,1.3,h,20),c,x,h/2,z);cone(g,1.6,2.8,'#b03a2e',x,h+1.4,z);for(const y of [h-1.5,h-3.5])box(g,.5,.9,.2,'#ffd97a',x,y,z+1.25,true)}
+    return g;
+  }
+  const house=/house|cabin|cottage|mansion/.test(kind),tall=/skyscraper|tower|office|tall/.test(kind+' '+brief.toLowerCase());
+  const W=house?7:tall?5.5:8,floors=house?2:tall?11:5,H=1.8,c=color||(house?'#e8c79a':tall?'#5a7fa8':'#b5654a');
+  box(g,W,floors*H,3.6,c,0,floors*H/2,0);
+  const n=Math.floor(W/1.4);
+  for(let f=0;f<floors;f++){
+    box(g,W+.3,.16,3.9,'#f0e8da',0,(f+1)*H,0);
+    for(let k=0;k<n;k++){const x=(k-(n-1)/2)*1.35;if(f===0&&k===Math.floor(n/2))box(g,1,1.5,.12,'#5a3a22',x,.75,1.83);else{box(g,.9,1.1,.08,'#ffffff',x,f*H+.95,1.82);box(g,.75,.95,.08,'#9fd8ff',x,f*H+.95,1.86,true)}}
+  }
+  if(house){const r=add(g,new THREE.ConeGeometry(W*.76,2.8,4),'#8e3326',0,floors*H+1.4,0);r.rotation.y=Math.PI/4;r.scale.z=.7}
+  else{box(g,2,1,1.5,'#9aa0a8',1,floors*H+.6,0);
+    if(!/building|skyscraper|tower|apartment/.test(kind)){const t=paint(512,128,x=>{x.fillStyle='#1d2433';x.fillRect(0,0,512,128);x.fillStyle='#fff';x.font='900 72px Nunito,system-ui';x.textAlign='center';x.fillText(kind.toUpperCase(),256,90,490)});add(g,new THREE.BoxGeometry(5,1.2,.2),'#ffffff',0,2*H,2.05,true).material.map=t}}
+  return g;
+}
+function cafe(S){
+  const flat=(w,h,d,c,x,y,z,glow)=>add(S,new THREE.BoxGeometry(w,h,d),c,x,y,z,glow),cyl=(a,b,h,c,x,y,z)=>add(S,new THREE.CylinderGeometry(a,b,h,20),c,x,y,z);
+  flat(30,18,1,'#f3d9b1',0,9,-11);[-11,11].forEach(x=>flat(1,18,30,'#e8c795',x,9,3));flat(30,3,.3,'#8b5a3c',0,1.5,-10.4);
+  for(const x of [-6.5,6.5]){flat(4.6,5,.2,'#ffffff',x,6,-10.4);flat(4.1,4.5,.1,'#a9dcff',x,6,-10.25,true);flat(.15,4.5,.1,'#ffffff',x,6,-10.15);flat(4.1,.15,.1,'#ffffff',x,6,-10.15);flat(5,.5,1,'#8b5a3c',x,3.4,-10)}
+  const sign=paint(512,160,g=>{g.fillStyle='#5a3424';g.fillRect(0,0,512,160);g.fillStyle='#ffe7b8';g.font='900 80px Nunito,system-ui';g.textAlign='center';g.fillText('CAT CAFÉ',256,108)});
+  flat(6,1.9,.2,'#ffffff',0,9,-10.3,true).material.map=sign;
+  box(S,6.4,2.2,1.6,'#9c6644',0,1.1,-8.3);box(S,6.8,.25,1.9,'#f7efe2',0,2.3,-8.3);
+  box(S,1.5,1.3,1,'#c0392b',-2,3.1,-8.4);box(S,1.1,.2,.8,'#d9dee5',-2,3.85,-8.4);
+  for(let k=0;k<3;k++){cyl(.22,.17,.4,['#ffffff','#7fc8c0','#ff9db0'][k],.3+k*.7,2.62,-8)}
+  for(let k=0;k<3;k++){box(S,.7,.4,.6,['#d98a3d','#ff9db0','#8b5a2b'][k],1.2+k*.75,2.65,-8.7)}
+  for(const [x,z] of [[-4.6,-4],[4.6,-4]]){cyl(1.2,1.2,.18,'#f7efe2',x,1.7,z);cyl(.12,.12,1.6,'#4a3426',x,.85,z);cyl(.6,.7,.1,'#4a3426',x,.08,z);cyl(.22,.17,.4,'#ffffff',x+.3,2,z);
+    for(const o of [-1.7,1.7]){box(S,1,.2,1,'#2f8f83',x+o,1,z);box(S,.18,1.4,1,'#2f8f83',x+o*1.25,1.7,z);cyl(.08,.08,1,'#4a3426',x+o,.5,z)}}
+  for(const x of [-8.5,8.5]){cyl(.25,.25,5,'#c9a477',x,2.5,-8);for(const [h,o] of [[1.8,-.7],[3.4,.7],[5,0]])box(S,2,.3,1.6,'#b5654a',x+o,h,-8)}
+  [[-4.6,1.8,-4,'#9a9a9a'],[8.5,5.1,-8,'#2b2b2b'],[-7.8,3.5,-8,'#f4f1ea'],[2.6,2.4,-8,'#e8943a'],[5.5,0,-6,'#8a6a4a']].forEach(([x,y,z,col],i)=>{const k=cat(col);k.scale.setScalar(.45);k.position.set(x,y,z);k.rotation.y=i%2?.5:-.5;S.add(k)});
+  for(const x of [-4,0,4]){cyl(.03,.03,3,'#333333',x,12,-5);cone(S,.8,.7,'#2f8f83',x,10.4,-5);ball(S,.25,'#fff2b0',x,10,-5,true)}
+}
 function building(color,n){
   const c=new THREE.Group(),h=9+n%4*2.5,col=hex(color,['#a0524a','#46618c','#77688a','#b58d5e'][n%4]);
   const front=paint(256,512,x=>{x.fillStyle=col;x.fillRect(0,0,256,512);for(let r=0;r<10;r++)for(let k=0;k<4;k++){x.fillStyle='#eee6d8';x.fillRect(14+k*60,18+r*46,48,34);x.fillStyle=(r*3+k+n)%5?'#8fc4e8':'#ffd97a';x.fillRect(18+k*60,22+r*46,40,26);x.fillStyle='#ffffff66';x.fillRect(22+k*60,22+r*46,8,26)}});
@@ -462,7 +519,7 @@ function tree(){
 }
 async function design(idea,story,writers){
   designs={};props=[];
-  const places=[...new Set(story.lines.map(l=>l.place))].filter(x=>!STREETS.test(x)).slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
+  const places=[...new Set(story.lines.map(l=>l.place))].filter(x=>!STREETS.test(x)&&!CAFE.test(x)).slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
   const sys=`You are a 3D set builder. Build what the user's story needs out of simple shapes. Reply with compact JSON only:
 {"sets":{"<place>":{"indoor":false,"ground":"#hex","sky":"#hex","things":[{"name":"what it is","parts":[["box",x,y,z,width,height,depth,"#hex",rx,ry,rz]],"at":[[x,z,turnDegrees]]}]}},"props":[{"name":"object","size":4,"color":"#hex","parts":[["box",x,y,z,width,height,depth,"#hex"]]}],"models":{"<character>":[["box",x,y,z,width,height,depth,"#hex"]]}}
 Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a part, angles in degrees and optional. A person is 5 units tall and stands at 0,0,0; the camera looks toward -z. Put things at z from -30 to 2, leaving x -4..4 near z 0 clear. Make each thing recognisable with 10-22 parts including trim, edges and small details (a car needs body, hood, cabin, windows, lights, bumpers, four wheels with hubs) and repeat it with "at". 4-8 kinds of thing per place, matching the user's words. props: every physical object the prompt names (not people or places), however unusual, such as a spaceship, piano or giant donut, 10-25 parts each, size is its largest side in units. Models are only for the listed non-person characters: 8-25 parts, about 4 units tall, facing +z, with eyes.`;
@@ -485,7 +542,7 @@ Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a p
   }
 }
 async function aiStory(idea){
-  const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a first-person story like a viral roblox short. The user's prompt comes first: keep exactly the people, number of people, genders, place and events it asks for, and show them from the first line. Only where the prompt leaves things open, use a shocking first sentence, an underdog who is mocked, a rival, a hidden power revealed, a big fight or showdown, and a twist ending. The first cast member is the hero. Reply with JSON only:
+  const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a first-person story like a viral roblox short. The user's prompt comes first: keep exactly the people, names, place and events it asks for, show them from the first line, and match its mood. An everyday prompt gets a funny or heartwarming everyday story with a small twist and NO magic, fights or hidden powers. Use rivals, powers and battles only if the prompt calls for action or fantasy. The first cast member is the hero. Reply with JSON only:
 {"cast":[{"name":"","body":"person, or what it is, such as car, dragon, dog, tree","gender":"m|f","skin":"#hex","shirt":"#hex","pants":"#hex","hair":"#hex","extra":"none|halo|angel|reaper|crown","item":"none|sword|staff"}],
 "lines":[{"who":"cast name or narrator","onscreen":"cast name shown","text":"","setting":"short name of the place, such as grass field or race track","time":"day|sunset|night","shot":"wide|medium|close","action":"idle|walk|jump|shake|fall","fx":"none|magic|fire|sparks"}]}
 Rules: 2-4 invented characters. If the idea is about an object or animal, make it a talking character with the matching body, and use its color as shirt. Exactly 20 lines of 8-14 words each. About two thirds are the narrator telling it as the hero ("I..."), with onscreen set to whoever that sentence is about; the rest is short dialogue. Stay in a setting for several lines and use at most 4 different settings. Use fx at dramatic moments.`;
@@ -520,6 +577,8 @@ Rules: 2-4 invented characters. If the idea is about an object or animal, make i
       if(story.lines.length>=6){
         if(/sword/i.test(idea))story.cast.filter(c=>c.body==='person').slice(0,2).forEach(c=>c.item='sword');
         if(/magic|wizard|spell/i.test(idea))story.lines.forEach((l,i)=>{if(l.fx==='none'&&i%2===0)l.fx='magic'});
+        if(CAFE.test(idea))story.lines.forEach(l=>{if(!STREETS.test(l.place)){l.place='cafe';l.setting='cafe'}});
+        if(WANTED.test(idea))story.lines.forEach(l=>{if(['bedroom','school','hospital'].includes(l.setting)){l.setting='street';l.place='street'}});
         await design(idea,story,writers);return story}
       why='The story came back too short.';
     }catch(e){if(auth||!why)why=e.message}finally{clearTimeout(timer)}
@@ -558,7 +617,7 @@ function makeThing(d){
   return c;
 }
 async function generate(){
-  const idea=$('prompt').value.trim();
+  const idea=$('prompt').value.trim();brief=idea;
   if(!idea){$('status').textContent='Add a story idea first.';return}
   const AC=window.AudioContext||window.webkitAudioContext,ac=new AC();ac.resume();
   $('go').disabled=true;$('result').innerHTML='';
@@ -616,15 +675,17 @@ async function record(ac,lines,cast,lead){
     const data=sound.slice(s,s+SR),a=new AudioData({format:'f32-planar',sampleRate:SR,numberOfFrames:data.length,numberOfChannels:1,timestamp:Math.round(s/SR*1e6),data});
     audio.encode(a);a.close();
   }
-  let i=-1,S,who,line,extra,fx;
+  let i=-1,S,who,line,extra,fx,work;
   await document.fonts.load("900 84px Nunito").catch(()=>{});
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},small=sheet(420,746),tiny=sheet(60,106);
   function next(){
     line=lines[++i];
     wipe(S);const made=designs[line.place];S=made?customSet(made,line.time):makeSet(line.setting,line.time);S.environment=reflections();
     const spots=[[-4.6,-3],[4.6,-3],[0,-8],[-8,-7],[8,-7]];
+    work=null;
+    if(WANTED.test(brief)&&line.setting!=='cafe'){work=landmark();work.position.set(i%2?1.2:-1.2,0,-15);S.add(work)}
     props.forEach((q,n)=>{
-      const name=String(q.name);if(/sword|staff/i.test(name))return;
+      const name=String(q.name);if(BUILDINGS.test(name)&&work)return;if(/sword|staff/i.test(name))return;
       const thing=WHEELS.test(name)?car(q.color):PETS.test(name)?pet(name,q.color):BUILDINGS.test(name)?building(q.color,n):/\btrees?\b/i.test(name)?tree():Array.isArray(q.parts)&&q.parts.length?model(q.parts):null;
       if(!thing)return;
       const big=BUILDINGS.test(name),o=fit(thing,num(q.size,1,big?14:7,4));o.position.set(spots[n][0],0,big?-13:spots[n][1]);S.add(o);
@@ -663,10 +724,11 @@ async function record(ac,lines,cast,lead){
     cam.fov=fov;cam.updateProjectionMatrix();cam.lookAt(0,ly,0);cam.rotateZ(m==='shock'?side*.07:0);
     if(who.isCar){cam.position.set(side*(2+p*3),3.4,(14-2*p)*zoom);cam.fov=44;cam.updateProjectionMatrix();cam.lookAt(0,1.2,0);if(extra){extra.visible=true;extra.position.set(side*-3,0,-7);extra.rotation.y=0}}
     if(who.isPet){cam.position.set(side*(1+p*2),2.8,(9.5-1.5*p)*zoom);cam.fov=40;cam.updateProjectionMatrix();cam.lookAt(0,1.7,0)}
+    if(work&&(shot==='wide'||shot==='medium')){cam.position.set(side*2,3.6,14*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,4.6,-5)}
     paintFrame(t,p,shot);
   }
   function paintFrame(t,p,shot){
-    const actors=[who,extra].filter(c=>c&&c.visible),soft=shot==='close'||shot==='medium'||shot==='low';
+    const actors=[who,extra].filter(c=>c&&c.visible),soft=!work&&shot==='close'||!work&&shot==='medium'||shot==='low';
     R.render(S,cam);
     small.drawImage(R.domElement,0,0,420,746);
     if(soft){
