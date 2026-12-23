@@ -12,7 +12,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 21</p>
+<p style="font-size:12px;opacity:.6">Version 22</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -118,7 +118,10 @@ function face(reaper,mood,girl,shut){
 function makeChar(d,mood){
   if(WHEELS.test(d.body)){const c=car(d.shirt);c.isCar=true;c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
   if(PETS.test(d.body))return pet(d.body,d.shirt);
-  if(d.parts){const c=fit(model(d.parts),4.5);c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
+  if(d.parts){const c=fit(model(d.parts),4);
+    const b=new THREE.Box3().setFromObject(c),h=b.max.y,z=b.max.z+.06;
+    c.open=face(false,mood,false,false);c.shut=face(false,mood,false,true);
+    c.face=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.7),new THREE.MeshBasicMaterial({map:c.open,transparent:true,depthWrite:false}));c.face.position.set(0,h*.62,z);c.add(c.face);c.isPet=true;c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.4,.09,.05,'#5a1c22',0,h*.62-.55,z,true);return c}
   if(d.body&&d.body!=='person')return makeThing(d);
   const c=new THREE.Group(),reaper=d.extra==='reaper',angel=d.extra==='angel',girl=/amy|kathleen/.test(d.voice),gold='#ffc93c';
   const shirt=reaper?'#0b0a10':d.shirt,skin=reaper?'#050408':d.skin,hair=reaper?shirt:d.hair,style=[...(d.name||'a')].reduce((n,k)=>n+k.charCodeAt(0),0)%3;
