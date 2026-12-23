@@ -12,7 +12,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 18</p>
+<p style="font-size:12px;opacity:.6">Version 21</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -82,7 +82,7 @@ function writeStory(input){
 
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const rim=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat edge=pow(1.0-abs(dot(normal,normalize(vViewPosition))),3.0);gl_FragColor.rgb+=edge*vec3(.30,.24,.18);gl_FragColor.rgb=mix(vec3(dot(gl_FragColor.rgb,vec3(.299,.587,.114))),gl_FragColor.rgb,1.15);')};
-const mat=(c,glow)=>{if(glow)return new THREE.MeshBasicMaterial({color:c});const m=new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.08});m.onBeforeCompile=rim;return m};
+const mat=(c,glow)=>{if(glow)return new THREE.MeshBasicMaterial({color:c});const m=new THREE.MeshStandardMaterial({color:c,roughness:.45,metalness:.08,envMapIntensity:.3});m.onBeforeCompile=rim;return m};
 function add(p,geo,c,x,y,z,glow){const m=new THREE.Mesh(geo,mat(c,glow));m.position.set(x,y,z);m.castShadow=m.receiveShadow=!glow;p.add(m);return m}
 function rbox(w,h,d){
   const r=Math.min(w,h,d)*.22,geo=new THREE.BoxGeometry(w,h,d,6,6,6),P=geo.attributes.position,N=geo.attributes.normal,v=new THREE.Vector3(),c=new THREE.Vector3(),half=new THREE.Vector3(w/2-r,h/2-r,d/2-r),low=half.clone().negate();
@@ -116,7 +116,9 @@ function face(reaper,mood,girl,shut){
 }
 
 function makeChar(d,mood){
-  if(d.parts){const c=model(d.parts);c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
+  if(WHEELS.test(d.body)){const c=car(d.shirt);c.isCar=true;c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
+  if(PETS.test(d.body))return pet(d.body,d.shirt);
+  if(d.parts){const c=fit(model(d.parts),4.5);c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
   if(d.body&&d.body!=='person')return makeThing(d);
   const c=new THREE.Group(),reaper=d.extra==='reaper',angel=d.extra==='angel',girl=/amy|kathleen/.test(d.voice),gold='#ffc93c';
   const shirt=reaper?'#0b0a10':d.shirt,skin=reaper?'#050408':d.skin,hair=reaper?shirt:d.hair,style=[...(d.name||'a')].reduce((n,k)=>n+k.charCodeAt(0),0)%3;
@@ -242,7 +244,7 @@ function decor(S,place,time,sky){
       [-3.9,3.9].forEach(x=>flat(1.6,.16,60,'#a8a29a',x,.08,-20));
       for(let z=6;z>-40;z-=3.5)flat(.22,.04,1.8,'#ffd84a',0,.02,z);
       for(let k=0;k<7;k++)flat(.55,.04,2.4,'#eee',-2.4+k*.8,.03,-6);
-      [[-5.6,-3,'#d93a3a'],[5.8,-9,'#2f6fd0']].forEach(([x,z,c])=>{box(S,2,.9,4,c,x,.9,z);box(S,1.8,.8,2,c,x,1.65,z-.2);box(S,1.85,.55,1.6,'#9fd4ff',x,1.7,z-.2);for(const a of [-1,1])for(const b of [-1.3,1.3])cyl(.45,.45,.3,'#161616',x+a,.45,z+b).rotation.z=1.57;[-.6,.6].forEach(o=>ball(S,.14,'#fff6c0',x+o,.95,z+2.02,true))});
+      [[-6,-3,'#d93a3a'],[6,-9,'#2f6fd0']].forEach(([x,z,c])=>{const k=car(c);k.position.set(x,0,z);k.rotation.y=.9-Math.PI/2;S.add(k)});
       cyl(.25,.3,.9,'#e33',4.4,.45,-2);ball(S,.27,'#e33',4.4,.95,-2);
     }
   }else if(place==='forest'||place==='snow'){
@@ -345,8 +347,8 @@ function readStory(t){
   if(!lines.length)throw Error('The story reply was empty or cut off.');
   return{cast,lines};
 }
-const builtin=p=>'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
-let designs={};
+const builtin=p=>/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
+let designs={},props=[];
 const num=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
 function shape(g,q){
   if(!Array.isArray(q))return;
@@ -371,7 +373,7 @@ function customSet(made,time){
       if(!Array.isArray(a)||budget<=0)return;
       const x=num(a[0],-45,45,0);let z=num(a[1],-55,3,-8);
       if(Math.abs(x)<4&&z>-4)z=-6;
-      const g=model(t.parts);g.position.set(x,0,z);g.rotation.y=num(a[2],-360,360,0)*Math.PI/180;const b=new THREE.Box3().setFromObject(g);
+      const tint=(t.parts[0]||[])[7],g=WHEELS.test(t.name)?car(tint):BUILDINGS.test(t.name)?building(tint,budget%7):/\btrees?\b/i.test(t.name)?tree():model(t.parts);g.position.set(x,0,z);g.rotation.y=num(a[2],-360,360,0)*Math.PI/180;const b=new THREE.Box3().setFromObject(g);
       if(b.max.y>.4&&b.min.x<5&&b.max.x>-5&&b.max.z>-6)g.position.z-=b.max.z+6;
       budget-=g.children.length;S.add(g);
     });
@@ -392,12 +394,65 @@ function scenery(S,made,night,sky){
   for(let i=0;i<9;i++){const h=10+i*5%9;add(S,new THREE.ConeGeometry(11,h,7),night?'#242a55':'#6f86ad',-52+i*13,h/2-2,-72)}
   for(let i=0;i<24;i++){const m=ball(S,2,night?'#2b2f55':'#ffffff',-34+(i>>2)*13+i%4*2.2,20+(i>>2)%3*4+i%2,-68,true);m.scale.set(1.3,.7,.5);m.material.fog=false}
 }
+const WHEELS=/\b(cars?|trucks?|taxi|vehicle|racer|racecar|bus)\b/i;
+function car(color){
+  const c=new THREE.Group(),g=new THREE.Group();c.add(g);
+  const std=(col,m,r)=>new THREE.MeshStandardMaterial({color:col,metalness:m,roughness:r,envMapIntensity:1.2});
+  const put=(geo,ma,x,y,z)=>{const o=new THREE.Mesh(geo,ma);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+  const side=(pts,width,ma)=>{const sh=new THREE.Shape();sh.moveTo(...pts[0]);for(const q of pts.slice(1))q.length>2?sh.quadraticCurveTo(...q):sh.lineTo(...q);
+    return put(new THREE.ExtrudeGeometry(sh,{depth:width,bevelEnabled:true,bevelSize:.12,bevelThickness:.14,bevelSegments:4,curveSegments:16}),ma,0,0,-width/2)};
+  const body=std(hex(color,'#d62828'),.55,.22),glass=std('#0d1b2a',.9,.05),black=std('#111111',.1,.7),chrome=std('#d9dee5',1,.18);
+  side([[-2.5,.55],[2.35,.55],[2.75,.6,2.65,.95],[2.5,1.18,1.3,1.28],[-2.3,1.38],[-2.7,1.3,-2.5,.55]],1.9,body);
+  side([[-1.6,1.3],[1.25,1.3],[.7,1.95,.35,2.05],[-.4,2.18,-1,2.03],[-1.3,1.9,-1.6,1.3]],1.62,glass);
+  side([[-1.05,1.98],[.35,2.02],[-.35,2.24,-1.05,1.98]],1.66,body);
+  put(new THREE.BoxGeometry(.1,.75,1.9),body,-.35,1.65,0);
+  for(const x of [-1.6,1.65])for(const z of [-1.08,1.08]){
+    put(new THREE.TorusGeometry(.42,.18,14,28),black,x,.6,z);
+    put(new THREE.CylinderGeometry(.3,.3,.3,24),chrome,x,.6,z).rotation.x=Math.PI/2;
+    for(let k=0;k<5;k++)put(new THREE.BoxGeometry(.07,.5,.05),black,x,.6,z+Math.sign(z)*.17).rotation.z=k*.628;
+  }
+  for(const z of [-.65,.65]){put(new THREE.SphereGeometry(.17,16,12),new THREE.MeshBasicMaterial({color:'#fff6cc'}),2.72,.95,z);put(new THREE.BoxGeometry(.08,.16,.45),new THREE.MeshBasicMaterial({color:'#ff2020'}),-2.7,1.05,z)}
+  put(new THREE.BoxGeometry(.1,.3,1),black,2.76,.72,0);put(new THREE.BoxGeometry(.25,.18,2.1),chrome,2.62,.5,0);put(new THREE.BoxGeometry(.25,.18,2.1),chrome,-2.62,.5,0);
+  for(const z of [-1.18,1.18])put(new THREE.BoxGeometry(.25,.18,.3),body,.95,1.42,z);
+  g.rotation.y=-.9;return c;
+}
+function fit(g,size){
+  const b=new THREE.Box3().setFromObject(g),v=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3()),k=size/Math.max(v.x,v.y,v.z,.1),c=new THREE.Group();
+  g.scale.setScalar(k);g.position.set(-m.x*k,-b.min.y*k,-m.z*k);c.add(g);return c;
+}
+let env;
+function reflections(){
+  if(!env){const t=paint(256,128,x=>{const G=x.createLinearGradient(0,0,0,128);G.addColorStop(0,'#3a76d0');G.addColorStop(.48,'#eef6ff');G.addColorStop(.52,'#8a7a62');G.addColorStop(1,'#2c261e');x.fillStyle=G;x.fillRect(0,0,256,128);x.fillStyle='#fff';x.fillRect(40,20,44,18);x.fillRect(170,30,30,12)});
+    t.mapping=THREE.EquirectangularReflectionMapping;env=new THREE.PMREMGenerator(R).fromEquirectangular(t).texture}
+  return env;
+}
+const PETS=/\b(dogs?|pupp(y|ies)|cats?|kittens?|pets?|wolf|fox|rabbit|bunny)\b/i,BUILDINGS=/\b(buildings?|skyscrapers?|house|shop|store|apartments?|tower)\b/i,STREETS=/\b(streets?|roads?|downtown|city|avenue|highway)\b/i;
+function pet(kind,color){
+  const c=new THREE.Group(),col=hex(color,'#c98a4b'),cat=/cat|kitten|fox/i.test(kind),rab=/rabbit|bunny/i.test(kind);
+  const oval=(p,r,cl,x,y,z,sx,sy,sz)=>{const m=ball(p,r,cl,x,y,z);m.scale.set(sx,sy,sz);return m};
+  oval(c,.8,col,0,1.3,-.5,1,.95,1.6);oval(c,.6,'#f6ead9',0,1.15,.35,.85,1,.6);ball(c,.85,col,0,2.35,.75);oval(c,.45,'#f6ead9',0,2.08,1.45,1,.75,.9);ball(c,.14,'#222222',0,2.22,1.85);
+  for(const x of [-.36,.36]){ball(c,.19,'#ffffff',x,2.55,1.43);ball(c,.13,'#2a1208',x,2.54,1.57);ball(c,.045,'#ffffff',x+.04,2.6,1.69,true);
+    if(rab)oval(c,.25,col,x,3.6,.6,.8,2.8,.5);else if(cat)cone(c,.3,.65,col,x*1.5,3.15,.7).rotation.z=-x*.7;else oval(c,.35,'#6b4226',x*2.3,2.45,.6,.6,1.5,.8)}
+  c.legs=[-.45,.45].map(x=>{const g=new THREE.Group();g.position.set(x,1,0);for(const z of [.25,-1.25]){add(g,new THREE.CylinderGeometry(.2,.17,.9,14),col,0,-.45,z);oval(g,.24,'#f6ead9',0,-.88,z+.08,1,.6,1.3)}c.add(g);return g});
+  oval(c,.22,col,0,1.9,-1.9,.9,cat?4:2.5,.9).rotation.x=-.6;
+  c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.22,.07,.05,'#7a1f2b',0,1.9,1.82,true);c.isPet=true;return c;
+}
+function building(color,n){
+  const c=new THREE.Group(),h=9+n%4*2.5,col=hex(color,['#a0524a','#46618c','#77688a','#b58d5e'][n%4]);
+  const front=paint(256,512,x=>{x.fillStyle=col;x.fillRect(0,0,256,512);for(let r=0;r<10;r++)for(let k=0;k<4;k++){x.fillStyle='#eee6d8';x.fillRect(14+k*60,18+r*46,48,34);x.fillStyle=(r*3+k+n)%5?'#8fc4e8':'#ffd97a';x.fillRect(18+k*60,22+r*46,40,26);x.fillStyle='#ffffff66';x.fillRect(22+k*60,22+r*46,8,26)}});
+  add(c,new THREE.BoxGeometry(4.6,h,3.6),'#ffffff',0,h/2,0).material.map=front;
+  box(c,5,.45,4,'#e8e0d0',0,h,0);box(c,1.2,.8,1,'#9aa0a8',1,h+.6,0);box(c,1.2,2.1,.2,'#4a2e1e',0,1.05,1.85);box(c,3.4,.2,1,n%2?'#d94a4a':'#2f8f83',0,2.5,2.2).rotation.x=.25;return c;
+}
+function tree(){
+  const c=new THREE.Group();add(c,new THREE.CylinderGeometry(.25,.45,3,12),'#6b4424',0,1.5,0);
+  [[0,4,0,1.7],[-1.1,3.5,.3,1.1],[1.1,3.6,-.2,1.2],[0,5.2,0,1.1],[.3,3.6,1,1]].forEach(([x,y,z,r],i)=>ball(c,r,['#2f7a35','#3d8f3a','#4fa344'][i%3],x,y,z));return c;
+}
 async function design(idea,story,writers){
-  designs={};
-  const places=[...new Set(story.lines.map(l=>l.place))].slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
+  designs={};props=[];
+  const places=[...new Set(story.lines.map(l=>l.place))].filter(x=>!STREETS.test(x)).slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
   const sys=`You are a 3D set builder. Build what the user's story needs out of simple shapes. Reply with compact JSON only:
-{"sets":{"<place>":{"indoor":false,"ground":"#hex","sky":"#hex","things":[{"parts":[["box",x,y,z,width,height,depth,"#hex",rx,ry,rz]],"at":[[x,z,turnDegrees]]}]}},"models":{"<character>":[["box",x,y,z,width,height,depth,"#hex"]]}}
-Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a part, angles in degrees and optional. A person is 5 units tall and stands at 0,0,0; the camera looks toward -z. Put things at z from -30 to 2, leaving x -4..4 near z 0 clear. Make each thing recognisable with 10-22 parts including trim, edges and small details (a car needs body, hood, cabin, windows, lights, bumpers, four wheels with hubs) and repeat it with "at". 4-8 kinds of thing per place, matching the user's words. Models are only for the listed non-person characters: 8-25 parts, about 4 units tall, facing +z, with eyes.`;
+{"sets":{"<place>":{"indoor":false,"ground":"#hex","sky":"#hex","things":[{"name":"what it is","parts":[["box",x,y,z,width,height,depth,"#hex",rx,ry,rz]],"at":[[x,z,turnDegrees]]}]}},"props":[{"name":"object","size":4,"color":"#hex","parts":[["box",x,y,z,width,height,depth,"#hex"]]}],"models":{"<character>":[["box",x,y,z,width,height,depth,"#hex"]]}}
+Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a part, angles in degrees and optional. A person is 5 units tall and stands at 0,0,0; the camera looks toward -z. Put things at z from -30 to 2, leaving x -4..4 near z 0 clear. Make each thing recognisable with 10-22 parts including trim, edges and small details (a car needs body, hood, cabin, windows, lights, bumpers, four wheels with hubs) and repeat it with "at". 4-8 kinds of thing per place, matching the user's words. props: every physical object the prompt names (not people or places), however unusual, such as a spaceship, piano or giant donut, 10-25 parts each, size is its largest side in units. Models are only for the listed non-person characters: 8-25 parts, about 4 units tall, facing +z, with eyes.`;
   const user=JSON.stringify({prompt:idea,places,characters:beings.map(c=>({name:c.name,is:c.body,color:c.shirt}))});
   $('status').textContent='Building your world…';
   const order=[...writers].sort((a,b)=>b[1].includes('20b')-a[1].includes('20b'));
@@ -410,8 +465,8 @@ Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a p
       if(!r.ok){if(r.status===429)await new Promise(ok=>setTimeout(ok,20000));continue}
       const t=(await r.json()).choices[0].message.content,j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
       const low={};Object.entries(j.sets||{}).forEach(([k,v])=>low[k.toLowerCase()]=v);
-      if(!places.some(x=>low[x]))continue;
-      designs=low;beings.forEach(c=>{const q=(j.models||{})[c.name];if(Array.isArray(q)&&q.length)c.parts=q});
+      if(places.length&&!places.some(x=>low[x]))continue;
+      designs=low;props=(Array.isArray(j.props)?j.props:[]).filter(x=>x&&x.name).slice(0,5);beings.forEach(c=>{const q=(j.models||{})[c.name];if(Array.isArray(q)&&q.length)c.parts=q});
       return;
     }catch(e){console.warn(e)}finally{clearTimeout(timer)}
   }
@@ -449,7 +504,10 @@ Rules: 2-4 invented characters. If the idea is about an object or animal, make i
         throw Error((auth?'Groq':'The free writer')+' returned error '+r.status+'.');
       }
       const story=clean(readStory((await r.json()).choices[0].message.content));
-      if(story.lines.length>=6){await design(idea,story,writers);return story}
+      if(story.lines.length>=6){
+        if(/sword/i.test(idea))story.cast.filter(c=>c.body==='person').slice(0,2).forEach(c=>c.item='sword');
+        if(/magic|wizard|spell/i.test(idea))story.lines.forEach((l,i)=>{if(l.fx==='none'&&i%2===0)l.fx='magic'});
+        await design(idea,story,writers);return story}
       why='The story came back too short.';
     }catch(e){if(auth||!why)why=e.message}finally{clearTimeout(timer)}
   }
@@ -495,6 +553,7 @@ async function generate(){
     const scripted=(idea.match(/^[\w ]{1,20}:/gm)||[]).length>1;
     $('status').textContent='Writing your story…';
     designs={};
+    props=[];
     const story=scripted?writeStory(idea):await aiStory(idea);
     if(!story)throw Error('No story writer worked, so no video was made. '+why+($('key').value.trim()?'':' Paste a free Groq key in the box and tap Generate.'));
     const cast={},lines=story.lines;
@@ -549,7 +608,14 @@ async function record(ac,lines,cast,lead){
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},small=sheet(420,746),tiny=sheet(60,106);
   function next(){
     line=lines[++i];
-    wipe(S);const made=designs[line.place];S=made?customSet(made,line.time):makeSet(line.setting,line.time);
+    wipe(S);const made=designs[line.place];S=made?customSet(made,line.time):makeSet(line.setting,line.time);S.environment=reflections();
+    const spots=[[-4.6,-3],[4.6,-3],[0,-8],[-8,-7],[8,-7]];
+    props.forEach((q,n)=>{
+      const name=String(q.name);if(/sword|staff/i.test(name))return;
+      const thing=WHEELS.test(name)?car(q.color):PETS.test(name)?pet(name,q.color):BUILDINGS.test(name)?building(q.color,n):/\btrees?\b/i.test(name)?tree():Array.isArray(q.parts)&&q.parts.length?model(q.parts):null;
+      if(!thing)return;
+      const big=BUILDINGS.test(name),o=fit(thing,num(q.size,1,big?14:7,4));o.position.set(spots[n][0],0,big?-13:spots[n][1]);S.add(o);
+    });
     const d=cast[line.onscreen]||cast[line.who]||lead;
     const x=line.text.toLowerCase();line.mood=/\b(what|how|wait|no way|impossible)\b|\?!/.test(x)?'shock':/\b(sorry|cry|lost|miss|alone|died|goodbye)\b/.test(x)?'sad':/\b(love|yay|thank|haha|amazing|finally|yes)\b/.test(x)?'happy':/!|\b(never|stop|hate|how dare)\b/.test(x)?'angry':'calm';who=makeChar(d,line.mood);S.add(who);hold(who,d.item);prop(S,line.text);
     fx=effect(line.fx);if(fx)S.add(fx);
@@ -582,6 +648,8 @@ async function record(ac,lines,cast,lead){
     if(shot==='shoulder'){who.rotation.y=0;extra.visible=true;cam.position.set(ex*.35,4.3,9.5*zoom);extra.position.set(ex,0,2.6);extra.rotation.y=Math.PI-ex*.15}
     else{cam.position.set(px+Math.sin(t*1.3)*.08+Math.sin(t*50)*jolt,py+Math.cos(t*1.1)*.06,pz*zoom);if(extra){extra.position.set(ex,0,-3);extra.rotation.y=-ex*.16}}
     cam.fov=fov;cam.updateProjectionMatrix();cam.lookAt(0,ly,0);cam.rotateZ(m==='shock'?side*.07:0);
+    if(who.isCar){cam.position.set(side*(2+p*3),3.4,(14-2*p)*zoom);cam.fov=44;cam.updateProjectionMatrix();cam.lookAt(0,1.2,0);if(extra){extra.visible=true;extra.position.set(side*-3,0,-7);extra.rotation.y=0}}
+    if(who.isPet){cam.position.set(side*(1+p*2),2.8,(9.5-1.5*p)*zoom);cam.fov=40;cam.updateProjectionMatrix();cam.lookAt(0,1.7,0)}
     paintFrame(t,p,shot);
   }
   function paintFrame(t,p,shot){
