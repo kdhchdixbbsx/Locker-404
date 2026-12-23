@@ -1,153 +1,136 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080b12">
-<title>Locker 404 — Free Horror Studio</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07080d"><title>Locker 404 — 3D Horror Studio</title>
 <style>
-:root{color-scheme:dark;--bg:#080b12;--panel:#121b2a;--line:#2b3a50;--cyan:#7de8f2;--red:#ef4444}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1a2b40,#080b12 60%);color:#f4f7fb;font:15px/1.45 system-ui,-apple-system,sans-serif}
-main{max-width:760px;margin:auto;padding:20px 14px 48px}.eyebrow{font-size:11px;letter-spacing:.22em;color:var(--cyan);font-weight:800}
-h1{font-size:clamp(42px,12vw,70px);line-height:.9;margin:12px 0;text-shadow:0 4px 25px #000}h2{font-size:18px;margin:0 0 12px}
-header{padding:18px 4px 22px}.sub{color:#bac8d8;max-width:520px}
-.card{background:#111a28;border:1px solid var(--line);border-radius:18px;padding:16px;margin:13px 0}
-canvas{display:block;width:100%;aspect-ratio:9/16;max-height:70vh;object-fit:contain;background:#05080e;border-radius:13px;border:1px solid #35445a}
-button{border:0;border-radius:12px;padding:14px 16px;width:100%;font-size:15px;font-weight:800;background:linear-gradient(100deg,#b91c1c,#ef4444);color:white;margin-top:9px}
-button.secondary{background:#26364c;border:1px solid #40536d}button:disabled{opacity:.4}
-.row{display:flex;gap:9px}.row button{flex:1}.muted{color:#9eacc0;font-size:13px}
-.bar{height:8px;background:#263448;border-radius:8px;overflow:hidden;margin:10px 0}.fill{height:100%;width:0;background:linear-gradient(90deg,#67e8f9,#ef4444)}
-.scene{padding:9px 0;border-bottom:1px solid #263448}.scene:last-child{border:0}.scene b{color:#fff}.scene small{color:#9eacc0}
-.warning{padding:11px;background:#292315;border-left:3px solid #eab308;border-radius:8px;color:#f8dfa0;font-size:13px}
-label{display:flex;align-items:center;gap:8px;margin:8px 0}.check{accent-color:#ef4444}
-a{color:var(--cyan)}.foot{text-align:center;color:#74849a;font-size:12px;padding:20px}
-</style>
-</head>
-<body><main>
-<header><div class="eyebrow">100% LOCAL • NO API • NO SUBSCRIPTION</div><h1>LOCKER<br>404</h1><p class="sub">A free, browser-based horror video maker. Build a 46-second blocky-game-style short right on your iPhone. No accounts, credits, or paid AI services.</p></header>
-<section class="card">
-<h2>Live preview</h2>
-<canvas id="screen" width="540" height="960" aria-label="Animated preview of Locker 404"></canvas>
-<div class="bar"><div class="fill" id="progress"></div></div>
-<div class="muted" id="status">Ready. Press Play preview or Render video.</div>
-<div class="row"><button class="secondary" id="preview">▶ Play preview</button><button id="render">● Render video</button></div>
-<button class="secondary" id="stop" disabled>Stop</button>
-</section>
-<section class="card"><h2>Story beats</h2><div id="beats"></div></section>
-<section class="card">
-<h2>Free export settings</h2>
-<label><input class="check" type="checkbox" id="captions" checked> Burn narration captions into video</label>
-<label><input class="check" type="checkbox" id="sfx" checked> Add generated eerie ambience and footsteps</label>
-<label><input class="check" type="checkbox" id="voices" checked> Play character voices and spoken lines</label>
-<label for="voiceStyle">Voice style</label>
-<select id="voiceStyle" style="width:100%;padding:12px;border-radius:10px;background:#26364c;color:white;border:1px solid #40536d">
-<option value="dramatic">Dramatic storyteller</option><option value="deep">Deep / ominous</option><option value="soft">Quiet / whispery</option>
-</select>
-<button class="secondary" id="testVoice">▶ Test character voices</button>
-<p class="muted">The browser speaks the character lines aloud using its built-in speech voice. Voice availability depends on your iPhone/browser language settings.</p>
-<p class="warning">Important: iPhone browsers do not reliably let this built-in speech audio be mixed into a canvas video export. You will hear the voices during playback/rendering, but the downloaded video may contain only the generated sound effects. For a finished video with voices, use iPhone Screen Recording while playing the preview, or add a voice recording in a free video editor.</p>
-<p class="muted">The video is drawn and recorded by your browser. Export format depends on what iPhone Safari supports. Keep this page open while rendering.</p>
-<div id="result"></div>
-</section>
-<section class="card">
-<h2>About the free version</h2>
-<div class="warning">This version creates an original animated, blocky horror short with moving scenes, lighting, captions, and generated sound effects. It is not cloud AI text-to-video, and it does not create photorealistic footage. Unlimited cloud AI video rendering cannot honestly be promised for $0.</div>
-<p class="muted">For spoken narration, you can play the script with iPhone Speak Screen or record your own voice separately and add it in a free editor. This export includes the story captions and sound effects.</p>
-</section>
-<div class="foot">LOCKER 404 FREE STUDIO • Runs locally in your browser</div>
-</main>
+:root{color-scheme:dark;--bg:#08090e;--panel:#12151d;--line:#292f3c;--red:#d74747;--muted:#aab1bf}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f3f4f7;font:15px system-ui,-apple-system,sans-serif}
+header{padding:18px 16px 12px;background:linear-gradient(110deg,#151923,#090a0f);border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0;letter-spacing:.08em}header p{color:var(--muted);margin:5px 0 0;font-size:13px}
+main{max-width:980px;margin:auto;padding:14px;display:grid;gap:13px}
+.screen{position:relative;background:#000;border:1px solid #353b48;border-radius:14px;overflow:hidden;aspect-ratio:16/9;box-shadow:0 14px 50px #000a}
+canvas{width:100%;height:100%;display:block}.hud{position:absolute;inset:12px;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;text-shadow:0 2px 8px #000}
+.hudtop{display:flex;justify-content:space-between;color:#e8e8e8;font:11px monospace;letter-spacing:.14em}
+.caption{align-self:center;max-width:90%;text-align:center;font-weight:800;font-size:clamp(15px,3vw,27px);letter-spacing:.04em;text-transform:uppercase;color:#fff;text-shadow:0 2px 4px #000,0 0 18px #d00}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+label{display:block;font-size:13px;color:#c5cad4;margin-bottom:7px;font-weight:650}
+textarea,input,select{width:100%;background:#080a10;color:#f3f4f7;border:1px solid #343b49;border-radius:9px;padding:12px;font:14px system-ui}
+textarea{min-height:140px;resize:vertical;line-height:1.5}
+.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:130px}
+button{border:0;border-radius:9px;padding:12px 14px;background:#303746;color:white;font-weight:750;font-size:14px}
+button.primary{background:var(--red)}button:disabled{opacity:.45}
+small,.hint{color:var(--muted);font-size:12px;line-height:1.5}.status{color:#b9c3d2;font-size:12px;min-height:18px;margin-top:9px}
+.range{display:flex;align-items:center;gap:10px}.range input{padding:0}
+</style></head>
+<body>
+<header><h1>LOCKER 404 <span style="color:#e05b5b">/ 3D HORROR STUDIO</span></h1><p>Script-to-scene • real-time 3D raymarching • moving camera • procedural shader lighting</p></header>
+<main>
+<section class="screen"><canvas id="view"></canvas><div class="hud"><div class="hudtop"><span>CAM 04 // NIGHT SHIFT</span><span id="timecode">00:00 / 01:00</span></div><div class="caption" id="caption">NEVER OPEN LOCKER 404 AFTER MIDNIGHT</div></div></section>
+<section class="panel">
+<label for="script">YOUR SCRIPT — up to 60 seconds</label>
+<textarea id="script" maxlength="5000">The rule was simple. Never open Locker 404 after midnight.
+Leo found a glowing note taped to the door. It said: If you hear footsteps, do not turn around. Count to five.
+Footsteps echoed behind him. One. Two. Three.
+The lights went out. A voice whispered his username.
+Leo turned. His reflection was standing in the hallway, holding a stopwatch.
+The stopwatch hit zero. Leo was back at Locker 404.</textarea>
+<div class="row" style="margin-top:10px"><div><label for="duration">Video length</label><select id="duration"><option value="30">30 seconds</option><option value="45" selected>45 seconds</option><option value="60">60 seconds</option></select></div><div><label for="voice">Narrator voice</label><select id="voice"><option value="0">Default voice</option><option value="1">Lower / dramatic</option><option value="2">Higher / urgent</option></select></div></div>
+<div class="row" style="margin-top:10px"><button class="primary" id="build">Build 3D scenes</button><button id="preview">Play preview</button><button id="render">Render video</button></div>
+<div class="row" style="margin-top:10px"><button id="stop">Stop</button><button id="sound">Sound: On</button><button id="download" disabled>Download video</button></div>
+<div class="status" id="status">Ready. Add your script, then build scenes.</div>
+<p class="hint">This version uses a custom WebGL shader to render a 3D corridor, lockers, fog, red emergency lighting, and a moving first-person camera. It is procedural animation, not photorealistic AI footage. Video recording support depends on your browser.</p>
+</section></main>
 <script>
-const beats=[
-["The Rule",6,"Everyone in the school hallway knew the rule: never open Locker 404 after midnight."],
-["The Dare",6,"Leo swore it was just a glitch—until his flashlight picked up a glowing note taped to the metal."],
-["The Warning",7,"The note read: If you hear footsteps behind you, don't turn around—count to five."],
-["The Escalation",7,"One. Two. Heavy plastic footsteps echoed right behind him, matching every beat of his heart."],
-["The Mistake",7,"At four, the hallway lights snapped off—and a voice whispered his own username from the dark."],
-["The Twist",7,"He spun around anyway—and saw himself standing by the exit, holding a stopwatch."],
-["The Loop",6,"Time reset to zero, and the second Leo blinked, he was back in front of Locker 404."]
-];
-const cv=document.getElementById('screen'),ctx=cv.getContext('2d');
-const W=cv.width,H=cv.height,total=46;
-document.getElementById('beats').innerHTML=beats.map((b,i)=>`<div class="scene"><b>${i+1}. ${b[0]}</b> <small>· ${b[1]} sec</small><br><small>${b[2]}</small></div>`).join('');
-let running=false,raf=0,start=0,mode='preview',recorder=null,chunks=[],audioCtx=null,osc=null,gain=null,mediaDest=null;
-let spokenScene=-1;
-const dialogue=[
- ["Narrator","Everyone knows the rule. Stay away from Locker Four-Oh-Four."],
- ["Leo","It's just a locker. What's the worst that could happen?"],
- ["Whisper","If you hear footsteps behind you... don't turn around. Count to five."],
- ["Leo","One... two... Why are they getting closer?"],
- ["Whisper","Leo..."],
- ["Double Leo","You took your time. I started the clock without you."],
- ["Narrator","Back where it started. Locker Four-Oh-Four."]
-];
-function speakLine(scene){
- if(!document.getElementById('voices').checked || !('speechSynthesis' in window))return;
- const [speaker,line]=dialogue[scene]||dialogue[0];
- speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(line);
- const style=document.getElementById('voiceStyle').value;
- u.rate=style==='soft'?.82:style==='deep'?.88:1;
- u.pitch=speaker==='Whisper'?(style==='deep'?.55:.72):speaker==='Double Leo'?0.72:(style==='soft'?.9:1);
- u.volume=1;
- const voices=speechSynthesis.getVoices();
- const english=voices.find(v=>/^en(-|_)/i.test(v.lang));
- if(english)u.voice=english;
- speechSynthesis.speak(u);
+(()=>{
+const canvas=document.getElementById('view'), gl=canvas.getContext('webgl',{antialias:false, preserveDrawingBuffer:false});
+const status=document.getElementById('status'), caption=document.getElementById('caption'), tc=document.getElementById('timecode');
+const scriptEl=document.getElementById('script');let scenes=[],start=0,duration=45,playing=false,recording=false,raf=0,recorder=null,chunks=[],soundOn=true,audioCtx=null,master=null;
+if(!gl){status.textContent='WebGL is unavailable in this browser. Try the latest Safari.';return;}
+const vs=`attribute vec2 p; varying vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const fs=`precision highp float; varying vec2 uv; uniform float t; uniform float beat; uniform float darkness; uniform vec2 resolution;
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float boxS(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
+float sdSphere(vec3 p,float r){return length(p)-r;}
+float scene(vec3 p){
+ float d=100.;
+ // corridor floor, ceiling and walls
+ d=min(d,abs(p.y+1.55)-.07); d=min(d,abs(p.y-2.15)-.08);
+ d=min(d,abs(p.x-2.25)-.08);d=min(d,abs(p.x+2.25)-.08);
+ // repeated locker banks
+ float z=mod(p.z+1.5,2.3)-1.15;
+ vec3 q=vec3(abs(p.x)-2.02,p.y-.1,z);
+ float locker=boxS(q,vec3(.17,1.35,.98));
+ d=min(d,locker);
+ // locker door inset grooves
+ float seam=boxS(q-vec3(-.172,0.,0.),vec3(.008,1.18,.012));d=min(d,seam);
+ // human-like shadow figure near the far end, appears behind/at twist
+ float appear=smoothstep(17.,8.,abs(p.z+ (beat>4.5?4.0:13.0)));
+ vec3 h=p-vec3(0.,-.25,-(beat>4.5?5.5:13.0));
+ float head=sdSphere(h-vec3(0.,1.25,0.),.23);
+ float torso=boxS(h-vec3(0.,.55,0.),vec3(.27,.53,.17));
+ float legs=min(boxS(h-vec3(-.13,-.18,0.),vec3(.12,.43,.13)),boxS(h-vec3(.13,-.18,0.),vec3(.12,.43,.13)));
+ float body=min(head,min(torso,legs));d=min(d,mix(100.,body,appear));
+ // floor tile seams
+ float tile=abs(fract(p.z*.5)-.5)-.008;d=min(d,abs(p.y+1.48)+tile*.2);
+ return d;
 }
-
-function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
-function text(t,x,y,size=25,color='#eef7ff',align='center'){ctx.fillStyle=color;ctx.font=`700 ${size}px system-ui`;ctx.textAlign=align;ctx.fillText(t,x,y)}
-function drawLocker(x,y,n,glow=0){rect(x,y,112,245,'#25374a');rect(x+7,y+7,98,231,'#526174');rect(x+14,y+14,84,216,'#34485e');for(let i=0;i<7;i++)rect(x+25,y+30+i*24,62,3,'#718398');rect(x+85,y+105,5,26,'#aab9c7');text(n,x+56,y+85,27,glow?'#fff7a8':'#dce7f2');if(glow){ctx.shadowColor='#ffe66d';ctx.shadowBlur=25;rect(x+26,y+145,60,45,'#fff3a8');ctx.shadowBlur=0}}
-function drawLeo(x,y,scale=1,flash=false){ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);rect(-29,0,58,58,'#d6a77e');rect(-29,-6,58,18,'#171c27');rect(-29,53,58,70,'#18283d');rect(-27,123,23,61,'#263b56');rect(4,123,23,61,'#263b56');rect(-31,180,29,14,'#dce5ed');rect(3,180,29,14,'#dce5ed');rect(-17,24,7,7,'#111827');rect(11,24,7,7,'#111827');if(flash){ctx.save();ctx.globalAlpha=.25;ctx.fillStyle='#f5e8a5';ctx.beginPath();ctx.moveTo(25,75);ctx.lineTo(310,-20);ctx.lineTo(310,260);ctx.closePath();ctx.fill();ctx.restore()}ctx.restore()}
-function background(t,black=false){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,black?'#02040a':'#101e31');g.addColorStop(1,'#03060b');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // corridor floor perspective
- ctx.fillStyle='#182436';ctx.beginPath();ctx.moveTo(0,590);ctx.lineTo(W,590);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
- for(let i=0;i<7;i++){let x=i*92;rect(x,180,4,410,'#26394d');rect(x+7,190,70,180,'#17283b');}
- for(let i=0;i<6;i++){let x=i*93+12;drawLocker(x,285,i===3?'404':String(400+i));}
- // floor lines
- ctx.strokeStyle='#40536a';ctx.lineWidth=2;for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(W/2,590);ctx.lineTo(i*90,960);ctx.stroke()}
- // light panels
- for(let i=0;i<4;i++){let flick=(Math.sin(t*7+i*3)>-.6);if(flick&&!black){ctx.shadowColor='#d7f2ff';ctx.shadowBlur=25;rect(65+i*135,80,90,12,'#c8e8f4');ctx.shadowBlur=0}}
-}
-function caption(str){if(!document.getElementById('captions').checked)return;rect(20,790,500,118,'rgba(0,0,0,.72)');ctx.fillStyle='#fff';ctx.font='bold 22px system-ui';ctx.textAlign='center';wrap(str,270,830,450,28)}
-function wrap(str,x,y,max,line){let words=str.split(' '),lines=[],cur='';for(const w of words){let test=cur?cur+' '+w:w;if(ctx.measureText(test).width>max&&cur){lines.push(cur);cur=w}else cur=test}if(cur)lines.push(cur);lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,x,y+i*line))}
-function sceneDraw(t){
- let idx=0,local=t;for(let i=0;i<beats.length;i++){if(t>=beats.slice(0,i+1).reduce((a,b)=>a+b[1],0))idx=i+1;else break}
- let before=beats.slice(0,idx).reduce((a,b)=>a+b[1],0);local=t-before;let [title,dur,voice]=beats[idx]||beats[6];let black=idx===4&&local>2;
- background(t,black);
- if(idx===0){drawLeo(150+Math.sin(t)*4,560,1.1);drawLocker(340,330,'404');}
- if(idx===1){drawLocker(200,300,'404',1);drawLeo(115,575,.9,true);text('A NOTE…',270,260,24,'#ffe78a')}
- if(idx===2){drawLeo(130,560,1);drawLocker(340,330,'404',1);text('DON’T TURN AROUND',270,250,22,'#ffe88c')}
- if(idx===3){drawLeo(250+Math.sin(local*5)*45,565,1);for(let i=0;i<4;i++){ctx.globalAlpha=.2+i*.12;rect(30+i*120,520-i*22,55,6,'#d9e7f5')}ctx.globalAlpha=1;text('ONE. TWO.',270,240,36,'#dbeafe')}
- if(idx===4){drawLeo(250,565,1);if(!black)text('FOUR…',270,240,40,'#fff')}
- if(idx===5){drawLeo(125,560,.9);drawLeo(400,560,.9);rect(405,515,22,33,'#d7e5f5');text('00:05',415,505,15,'#fff')}
- if(idx===6){drawLeo(150,560,1);drawLocker(340,330,'404');text('TIME RESET',270,230,34,'#f8e7a0')}
- // camera vignette
- let v=ctx.createRadialGradient(270,480,180,270,480,620);v.addColorStop(0,'transparent');v.addColorStop(1,'rgba(0,0,0,.68)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
- text(title.toUpperCase(),270,75,24,'#bdebf5');
- caption(voice);
- if(t>=total){rect(0,0,W,H,'rgba(0,0,0,.7)');text('LOCKER 404',270,450,52);text('THE LOOP BEGINS AGAIN',270,500,22,'#bdebf5')}
-}
-function makeSound(){
- try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();mediaDest=audioCtx.createMediaStreamDestination();gain=audioCtx.createGain();gain.gain.value=.10;gain.connect(mediaDest);let o=audioCtx.createOscillator();o.type='sawtooth';o.frequency.value=48;let lfo=audioCtx.createOscillator(),lg=audioCtx.createGain();lfo.frequency.value=.17;lg.gain.value=9;lfo.connect(lg);lg.connect(o.frequency);o.connect(gain);o.start();lfo.start();osc=o;
- }catch(e){console.warn(e)}
-}
-function thump(at){if(!audioCtx||!document.getElementById('sfx').checked)return;let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(85,at);o.frequency.exponentialRampToValueAtTime(35,at+.18);g.gain.setValueAtTime(.4,at);g.gain.exponentialRampToValueAtTime(.001,at+.2);o.connect(g);g.connect(gain);o.start(at);o.stop(at+.22)}
-let lastBeat=-1;
-function frame(now){if(!running)return;let t=(now-start)/1000;if(t>=total){t=total;sceneDraw(t);finish();return}sceneDraw(t);document.getElementById('progress').style.width=(t/total*100)+'%';let scene=beats.findIndex((b,i)=>t<beats.slice(0,i+1).reduce((a,x)=>a+x[1],0));if(scene!==lastBeat){lastBeat=scene;if(audioCtx&&scene>=3)thump(audioCtx.currentTime);if(scene>=0)speakLine(scene)}document.getElementById('status').textContent=`${Math.floor(t)} / 46 seconds · ${beats[Math.max(0,scene)][0]}`;raf=requestAnimationFrame(frame)}
-function finish(){running=false;cancelAnimationFrame(raf);if('speechSynthesis' in window)speechSynthesis.cancel();if(recorder&&recorder.state!=='inactive')recorder.stop();document.getElementById('stop').disabled=true;document.getElementById('preview').disabled=false;document.getElementById('render').disabled=false;document.getElementById('status').textContent='Finished rendering.';if(osc){try{osc.stop()}catch(e){}}if(audioCtx){audioCtx.close();audioCtx=null}}
-function startRun(record){if(running)return;running=true;mode=record?'render':'preview';start=performance.now();lastBeat=-1;document.getElementById('stop').disabled=false;document.getElementById('preview').disabled=true;document.getElementById('render').disabled=true;document.getElementById('result').innerHTML='';
- if(record){
-  makeSound();let stream=cv.captureStream(30);if(mediaDest)mediaDest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-  let mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
-  if(!window.MediaRecorder||!mime){document.getElementById('status').textContent='This browser cannot record canvas video. Try another browser/device.';running=false;return}
-  chunks=[];recorder=new MediaRecorder(stream,{mimeType:mime});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=()=>{let blob=new Blob(chunks,{type:mime});let url=URL.createObjectURL(blob);let ext=mime.includes('mp4')?'mp4':'webm';let a=document.createElement('a');a.href=url;a.download='locker-404.'+ext;a.className='download';a.textContent='⬇ Download Locker 404 video';a.style.cssText='display:block;text-align:center;padding:15px;background:#087f8c;color:white;text-decoration:none;border-radius:12px;font-weight:800;margin-top:12px';document.getElementById('result').replaceChildren(a);document.getElementById('status').textContent='Your video file is ready.';};
-  recorder.start(1000);
+vec3 normal(vec3 p){vec2 e=vec2(.002,0);return normalize(vec3(scene(p+e.xyy)-scene(p-e.xyy),scene(p+e.yxy)-scene(p-e.yxy),scene(p+e.yyx)-scene(p-e.yyx)));}
+float march(vec3 ro,vec3 rd){float d=0.;for(int i=0;i<90;i++){vec3 p=ro+rd*d;float h=scene(p);d+=h*.78;if(h<.004||d>38.)break;}return d;}
+void main(){
+ vec2 xy=(uv*2.-1.)*vec2(resolution.x/resolution.y,1.);
+ float camZ= t*1.65 + sin(t*.45)*.5;
+ float sway=sin(t*.8)*.18 + (beat==3.0?sin(t*8.)*.06:0.);
+ vec3 ro=vec3(sway,-.05,camZ);
+ vec3 target=vec3(sin(t*.25)*.3,-.15,camZ+4.8);
+ if(beat>4.5)target.x=sin(t*1.4)*.6;
+ vec3 ww=normalize(target-ro),uu=normalize(cross(ww,vec3(0.,1.,0.))),vv=cross(uu,ww);
+ vec3 rd=normalize(uu*xy.x+vv*xy.y+ww*1.55);
+ float d=march(ro,rd);vec3 col=vec3(.012,.016,.026);
+ if(d<38.){
+  vec3 p=ro+rd*d,n=normal(p);
+  float diffuse=max(dot(n,normalize(vec3(-.5,1.,-.7))),0.);
+  float flicker=.7+.3*sin(t*13.)*sin(t*3.1);
+  float red=exp(-length(p-vec3(0.,1.8,camZ+5.))*1.1)*(.8+.2*sin(t*4.));
+  col=vec3(.07,.085,.11)*(0.25+diffuse*.75);
+  col+=vec3(.55,.018,.025)*red*1.8;
+  float stripe=step(.94,fract(p.z*.43));
+  col+=vec3(.07,.08,.1)*stripe*.25;
+  float grain=hash(floor(p*35.)+t)*.045;col+=grain;
+  float fog=exp(-d*.055);col=mix(vec3(.008,.01,.018),col,fog);
  }
- raf=requestAnimationFrame(frame);
-}
-document.getElementById('preview').onclick=()=>startRun(false);
-document.getElementById('render').onclick=()=>startRun(true);
-document.getElementById('stop').onclick=()=>finish();
-document.getElementById('testVoice').onclick=()=>{if(!('speechSynthesis' in window)){document.getElementById('status').textContent='Speech voices are not supported in this browser.';return}speechSynthesis.cancel();speakLine(1);setTimeout(()=>speakLine(5),2600)};
-sceneDraw(0);
+ // vignette, scanlines, red pulse and flash scare
+ float vig=1.-.42*dot(uv-.5,uv-.5);
+ col*=vig;col*=1.-darkness*.94;
+ float flash=exp(-pow(mod(t*1.1,8.)-7.85,2.)*45.)*(beat>3.0?1.:0.);
+ col+=vec3(.6,.015,.025)*flash;
+ float scan=.98+.02*sin(uv.y*resolution.y*1.2);col*=scan;
+ gl_FragColor=vec4(pow(max(col,0.),vec3(.82)),1.);
+}`;
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let prog;
+try{prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));}catch(e){status.textContent='Shader error: '+e.message;return;}
+gl.useProgram(prog);let buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+let loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const uniforms={t:gl.getUniformLocation(prog,'t'),beat:gl.getUniformLocation(prog,'beat'),dark:gl.getUniformLocation(prog,'darkness'),res:gl.getUniformLocation(prog,'resolution')};
+function resize(){let w=Math.min(1280,Math.floor(canvas.clientWidth* Math.min(devicePixelRatio||1,1.5))),h=Math.floor(w*9/16);canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);gl.uniform2f(uniforms.res,w,h);}
+new ResizeObserver(resize).observe(canvas);resize();
+function makeScenes(text,dur){let lines=text.split(/[.!?\\n]+/).map(s=>s.trim()).filter(Boolean);if(!lines.length)lines=['The hallway is silent.'];let n=Math.min(lines.length,12);lines=lines.slice(0,n);let weights=lines.map(x=>Math.max(1,x.split(/\\s+/).length));let sum=weights.reduce((a,b)=>a+b,0),elapsed=0;return lines.map((line,i)=>{let len=dur*weights[i]/sum;let item={text:line,start:elapsed,end:elapsed+len,beat:i};elapsed+=len;return item;});}
+function currentScene(sec){return scenes.find(s=>sec>=s.start&&sec<s.end)||scenes[scenes.length-1]||{text:'LOCKER 404',beat:0};}
+function draw(sec){let s=currentScene(sec),beat=s.beat;gl.uniform1f(uniforms.t,sec);gl.uniform1f(uniforms.beat,beat);let dark=(beat===4||beat===5)?Math.max(0,Math.sin(sec*2)*.3):0;gl.uniform1f(uniforms.dark,dark);gl.drawArrays(gl.TRIANGLES,0,6);caption.textContent=s.text;tc.textContent=fmt(sec)+' / '+fmt(duration);}
+function fmt(v){return '00:'+String(Math.floor(v)).padStart(2,'0');}
+function ensureAudio(){if(audioCtx)return;audioCtx=new(window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=soundOn?.22:0;master.connect(audioCtx.destination);let osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.type='sawtooth';osc.frequency.value=48;gain.gain.value=.035;osc.connect(gain);gain.connect(master);osc.start();}
+function sfx(sec){if(!audioCtx||!soundOn)return;let o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.setValueAtTime(85,audioCtx.currentTime);o.frequency.exponentialRampToValueAtTime(35,audioCtx.currentTime+1.2);g.gain.setValueAtTime(.0001,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.11,audioCtx.currentTime+.04);g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+1.3);o.connect(g);g.connect(master);o.start();o.stop(audioCtx.currentTime+1.35);}
+function speak(text){if(!('speechSynthesis'in window))return;let u=new SpeechSynthesisUtterance(text),v=+document.getElementById('voice').value;u.rate=v===1?.82:v===2?1.12:.96;u.pitch=v===1?.65:v===2?1.35:.9;u.volume=1;speechSynthesis.cancel();speechSynthesis.speak(u);}
+function tick(){if(!playing)return;let sec=(performance.now()-start)/1000;if(sec>=duration){stop();return;}draw(sec);let s=currentScene(sec);if(s!==lastScene){lastScene=s;speak(s.text);if(s.beat>1)sfx(sec);}raf=requestAnimationFrame(tick);}
+let lastScene=null;
+function stop(){playing=false;cancelAnimationFrame(raf);if('speechSynthesis'in window)speechSynthesis.cancel();status.textContent=recording?'Finishing recording…':'Stopped.';if(recording&&recorder&&recorder.state!=='inactive')recorder.stop();}
+function play(){if(!scenes.length)build();ensureAudio();if(audioCtx.state==='suspended')audioCtx.resume();playing=true;lastScene=null;start=performance.now();status.textContent='Playing preview…';tick();}
+function build(){duration=+document.getElementById('duration').value;scenes=makeScenes(scriptEl.value,duration);draw(0);status.textContent=`Built ${scenes.length} scenes for a ${duration}-second video.`;}
+document.getElementById('build').onclick=build;document.getElementById('preview').onclick=play;document.getElementById('stop').onclick=stop;
+document.getElementById('sound').onclick=()=>{soundOn=!soundOn;document.getElementById('sound').textContent='Sound: '+(soundOn?'On':'Off');if(master)master.gain.value=soundOn?.22:0;};
+document.getElementById('render').onclick=()=>{build();if(!canvas.captureStream||!window.MediaRecorder){status.textContent='Video export is not supported in this browser. Try Safari or Chrome on a newer device.';return;}let stream=canvas.captureStream(30);chunks=[];let mime=['video/mp4;codecs=h264','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));try{recorder=new MediaRecorder(stream,mime?{mimeType:mime}:{});}catch(e){status.textContent='Could not start video recording: '+e.message;return;}recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};recorder.onstop=()=>{let blob=new Blob(chunks,{type:recorder.mimeType||'video/webm'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='locker404-horror-video.'+(blob.type.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);recording=false;document.getElementById('download').disabled=false;status.textContent='Video exported. If the file has no spoken voice, record the preview with iPhone Screen Recording or add a voiceover afterward.';};recording=true;recorder.start();play();status.textContent='Rendering in real time. Keep this tab open until it finishes…';};
+document.getElementById('download').onclick=()=>status.textContent='The video downloads automatically when rendering finishes.';
+build();draw(0);
+})();
 </script></body></html>
