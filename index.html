@@ -9,8 +9,9 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 #out{display:block;width:auto;height:55vh;max-width:100%;margin:8px auto}
 </style></head><body>
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
+<input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 7</p>
+<p style="font-size:12px;opacity:.6">Version 9</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -262,21 +263,34 @@ function makeSet(place,time){
 }
 
 const pick=(v,list,d)=>list.includes(v)?v:d, hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d;
+try{$('key').value=localStorage.getItem('groq')||''}catch(e){}
+let why='';
 async function aiStory(idea){
   const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a complete story with a hook, rising trouble, a surprise twist and an ending. Reply with JSON only:
 {"cast":[{"name":"","body":"person|wall|ball|box|animal|robot","gender":"m|f","skin":"#hex","shirt":"#hex","pants":"#hex","hair":"#hex","extra":"none|halo|angel|reaper|crown"}],
 "lines":[{"who":"cast name or narrator","onscreen":"cast name shown","text":"","setting":"city|school|bedroom|hospital|forest|rooftop|heaven|space|beach|street|cave|desert|snow","time":"day|sunset|night","shot":"wide|medium|close","action":"idle|walk|jump|shake|fall"}]}
 Rules: 2-4 invented characters. If the idea is about an object or animal, make it a talking character with the matching body, and use its color as shirt. Exactly 12 lines of 11-15 words each, mostly dialogue. Use at least 4 different settings.`;
-  for(let n=0;n<3;n++){
+  const key=$('key').value.trim(),writers=[];why='';
+  if(key){
+    try{localStorage.setItem('groq',key)}catch(e){}
     try{
-      const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),90000);
-      const r=await fetch('https://text.pollinations.ai/openai',{method:'POST',signal:stop.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys},{role:'user',content:idea}]})});
-      const t=(await r.json()).choices[0].message.content;clearTimeout(timer);
+      const r=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+key}});
+      if(!r.ok)throw Error('Groq rejected the key (error '+r.status+').');
+      const ids=(await r.json()).data.map(m=>m.id),model=['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile'].find(m=>ids.includes(m))||ids.find(m=>/llama|qwen|gpt-oss/.test(m)&&!/guard|whisper|orpheus/.test(m));
+      writers.push(['https://api.groq.com/openai/v1/chat/completions',model,key]);
+    }catch(e){why=e.message}
+  }
+  writers.push(['https://text.pollinations.ai/openai','openai-fast'],['https://api.llm7.io/v1/chat/completions','default']);
+  for(const [url,model,auth] of writers){
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),45000),headers={'Content-Type':'application/json'};
+    if(auth)headers.Authorization='Bearer '+auth;
+    try{
+      const r=await fetch(url,{method:'POST',signal:stop.signal,headers,body:JSON.stringify({model,temperature:1,messages:[{role:'system',content:sys},{role:'user',content:idea}]})});
+      if(!r.ok)throw Error((auth?'Groq':'The free writer')+' returned error '+r.status+'.');
+      const t=(await r.json()).choices[0].message.content;
       const story=clean(JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)));
       if(story.lines.length>=8)return story;
-    }catch(e){}
-    $('status').textContent=`The story writer is busy, trying again (${n+2} of 3)…`;
-    await new Promise(f=>setTimeout(f,16000));
+    }catch(e){if(auth||!why)why=e.message}finally{clearTimeout(timer)}
   }
   return null;
 }
@@ -323,8 +337,9 @@ async function generate(){
     }
     const scripted=(idea.match(/^[\w ]{1,20}:/gm)||[]).length>1;
     $('status').textContent='Writing your story…';
-    const ai=scripted?null:await aiStory(idea),story=ai||writeStory(idea),cast={},lines=story.lines;
-    const basic=!scripted&&!ai;
+    const story=scripted?writeStory(idea):await aiStory(idea);
+    if(!story)throw Error('No story writer worked, so no video was made. '+why+($('key').value.trim()?'':' Paste a free Groq key in the box and tap Generate.'));
+    const cast={},lines=story.lines;
     story.cast.forEach(c=>cast[c.name]=c);
     const chars=lines.reduce((n,l)=>n+l.text.length,0);let done=0,spent=0;
     for(let i=0;i<lines.length;i++){
@@ -346,7 +361,7 @@ async function generate(){
     let hidden=false;const watch=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',watch);
     await record(ac,lines,cast,story.cast[0]);
     document.removeEventListener('visibilitychange',watch);if(lock)lock.release();
-    $('bar').value=100;$('status').textContent=hidden?'The screen was left during recording, so the video may freeze. Tap Generate again.':basic?'Done, but the AI writer was unavailable, so this used the basic story.':'Done. Change the prompt and tap Generate for another.';
+    $('bar').value=100;$('status').textContent=hidden?'The screen was left during recording, so the video may freeze. Tap Generate again.':'Done. Change the prompt and tap Generate for another.';
   }catch(e){$('status').textContent='Error: '+e.message}
   ac.close();if($('status').textContent.startsWith('Error'))$('bar').hidden=true;$('go').disabled=false;
 }
