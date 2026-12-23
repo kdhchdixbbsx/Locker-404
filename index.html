@@ -12,7 +12,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 12</p>
+<p style="font-size:12px;opacity:.6">Version 13</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -309,6 +309,14 @@ function makeSet(place,time){
 const pick=(v,list,d)=>list.includes(v)?v:d, hex=(v,d)=>/^#[0-9a-f]{6}$/i.test(v)?v:d;
 try{$('key').value=localStorage.getItem('groq')||''}catch(e){}
 let why='';
+function readStory(t){
+  t=String(t||'').replace(/<think>[\s\S]*?<\/think>/g,'');
+  try{const j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));if(j.lines)return j}catch(e){}
+  const found=(t.match(/\{[^{}]*\}/g)||[]).map(x=>{try{return JSON.parse(x.replace(/,\s*}/,'}'))}catch(e){return{}}});
+  const lines=found.filter(o=>o.text),cast=found.filter(o=>o.name&&!o.text);
+  if(!lines.length)throw Error('The story reply was empty or cut off.');
+  return{cast,lines};
+}
 async function aiStory(idea){
   const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a first-person story like a viral roblox short: a shocking first sentence, an underdog who is mocked, a rival, a hidden power revealed, a big fight or showdown, and a twist ending. The first cast member is the hero. Reply with JSON only:
 {"cast":[{"name":"","body":"person|wall|ball|box|animal|robot","gender":"m|f","skin":"#hex","shirt":"#hex","pants":"#hex","hair":"#hex","extra":"none|halo|angel|reaper|crown","item":"none|sword|staff"}],
@@ -320,20 +328,30 @@ Rules: 2-4 invented characters. If the idea is about an object or animal, make i
     try{
       const r=await fetch('https://api.groq.com/openai/v1/models',{headers:{Authorization:'Bearer '+key}});
       if(!r.ok)throw Error('Groq rejected the key (error '+r.status+').');
-      const ids=(await r.json()).data.map(m=>m.id),model=['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile'].find(m=>ids.includes(m))||ids.find(m=>/llama|qwen|gpt-oss/.test(m)&&!/guard|whisper|orpheus/.test(m));
-      writers.push(['https://api.groq.com/openai/v1/chat/completions',model,key]);
+      const ids=(await r.json()).data.map(m=>m.id);
+      let use=['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile','llama-3.1-8b-instant'].filter(m=>ids.includes(m));
+      if(!use.length)use=ids.filter(m=>/llama|qwen|gpt-oss/.test(m)&&!/guard|whisper|orpheus/.test(m)).slice(0,3);
+      use.forEach(m=>writers.push(['https://api.groq.com/openai/v1/chat/completions',m,key]));
     }catch(e){why=e.message}
   }
   writers.push(['https://text.pollinations.ai/openai','openai-fast'],['https://api.llm7.io/v1/chat/completions','default']);
-  for(const [url,model,auth] of writers){
-    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),45000),headers={'Content-Type':'application/json'};
-    if(auth)headers.Authorization='Bearer '+auth;
+  for(const [url,model,auth] of [...writers,...writers]){
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),60000),headers={'Content-Type':'application/json'};
+    const body={model,temperature:.9,messages:[{role:'system',content:sys+'\nAny idea works, even one word or nonsense: invent the rest and use the closest setting and body. Keep the JSON compact.'},{role:'user',content:idea}]};
+    if(auth){
+      headers.Authorization='Bearer '+auth;body.max_completion_tokens=5000;
+      if(model.includes('gpt-oss'))body.reasoning_effort='low';
+    }
     try{
-      const r=await fetch(url,{method:'POST',signal:stop.signal,headers,body:JSON.stringify({model,temperature:1,messages:[{role:'system',content:sys},{role:'user',content:idea}]})});
-      if(!r.ok)throw Error((auth?'Groq':'The free writer')+' returned error '+r.status+'.');
-      const t=(await r.json()).choices[0].message.content;
-      const story=clean(JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)));
-      if(story.lines.length>=12)return story;
+      $('status').textContent='Writing your story…';
+      const r=await fetch(url,{method:'POST',signal:stop.signal,headers,body:JSON.stringify(body)});
+      if(!r.ok){
+        if(r.status===429)await new Promise(ok=>setTimeout(ok,8000));
+        throw Error((auth?'Groq':'The free writer')+' returned error '+r.status+'.');
+      }
+      const story=clean(readStory((await r.json()).choices[0].message.content));
+      if(story.lines.length>=6)return story;
+      why='The story came back too short.';
     }catch(e){if(auth||!why)why=e.message}finally{clearTimeout(timer)}
   }
   return null;
