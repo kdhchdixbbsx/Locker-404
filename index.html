@@ -11,7 +11,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt" placeholder="Type any story idea or prompt (e.g. a raccoon detective and a robot chef at midnight)..."></textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 18 · Fresh Script, Cast, Worlds & Voices · Blocky Style · 9:16 HD</p>
+<p style="font-size:12px;opacity:.6">Version 20 · Rich Cars, Streets, Towers, Houses, Skylines & Cities · Blocky Style · 9:16 HD</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -19,7 +19,8 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VOICES={m:['en_US-ryan-low|1','en_US-danny-low|1','en_US-ryan-low|1.15'],f:['en_US-amy-low|1','en_US-kathleen-low|1','en_US-amy-low|1.14']};
+const NARRATOR_VOICE='en_GB-alan-low|0.96';
+const VOICES={m:['en_US-ryan-low|0.95','en_US-danny-low|1.06','en_US-ryan-low|1.16'],f:['en_US-amy-low|0.97','en_US-kathleen-low|1.05','en_US-amy-low|1.15']};
 let tts;
 const clock=s=>`${Math.floor(Math.ceil(s)/60)}:${String(Math.ceil(s)%60).padStart(2,'0')}`;
 function bar(pct,text){$('bar').hidden=false;$('bar').value=pct;$('status').textContent=`${Math.round(pct)}% · ${text}`}
@@ -27,7 +28,7 @@ const out=$('out'),g=out.getContext('2d');
 const R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setSize(720,1280,false);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.18;
 const cam=new THREE.PerspectiveCamera(45,9/16,.1,300);
 
-const PLACES={school:/\b(school|class|teacher|exam)s?\b/,bedroom:/\b(bed|sleep|woke|home|house|room)s?\b/,hospital:/\b(hospital|doctor|nurse|born)s?\b/,forest:/\b(forest|woods|tree|camp)s?\b/,rooftop:/\b(roof|jump|edge)s?\b/,heaven:/\b(heaven|angel|cloud|god)s?\b/,space:/\b(space|planet|alien|moon|rocket)s?\b/,beach:/\b(beach|ocean|sea|island)s?\b/,cave:/\b(cave|underground|hell|dungeon)s?\b/,desert:/\b(desert|sand)s?\b/,snow:/\b(snow|winter|ice|christmas)s?\b/,castle:/\b(castle|kingdom|throne|knight|banner|gate|fortress|royal)s?\b/,mountains:/\b(mountain|peak|cliff|hill|hike|valley)s?\b/,house:/\b(house|porch|yard|neighborhood|suburb|home)s?\b/,city:/\b(city|shop|office|car)s?\b/,street:/\b(street|road|walk)s?\b/};
+const PLACES={school:/\b(school|class|teacher|exam)s?\b/,bedroom:/\b(bed|sleep|woke|room)s?\b/,hospital:/\b(hospital|doctor|nurse|born)s?\b/,forest:/\b(forest|woods|tree|camp)s?\b/,rooftop:/\b(roof|jump|edge|balcony)s?\b/,heaven:/\b(heaven|angel|cloud|god)s?\b/,space:/\b(space|planet|alien|moon|rocket|orbit)s?\b/,beach:/\b(beach|ocean|sea|island|shore|wave)s?\b/,cave:/\b(cave|underground|hell|dungeon|tunnel)s?\b/,desert:/\b(desert|sand|dune|oasis)s?\b/,snow:/\b(snow|winter|ice|christmas|frost)s?\b/,castle:/\b(castle|kingdom|throne|knight|banner|gate|fortress|royal|citadel)s?\b/,mountains:/\b(mountain|peak|cliff|hill|hike|valley|ridge)s?\b/,house:/\b(house|houses|porch|yard|neighborhood|suburb|home|cottage|mansion)s?\b/,city:/\b(city|cities|skyline|skyscraper|tower|towers|downtown|shop|office|metropolis|avenue)s?\b/,street:/\b(street|streets|road|roads|highway|avenue|lane|crosswalk|car|cars|traffic|drive|walk)s?\b/};
 const find=(t,m,d)=>Object.keys(m).find(k=>m[k].test(t.toLowerCase()))||d;
 
 function writeStory(input){
@@ -45,14 +46,14 @@ function writeStory(input){
       'Stranger: Because every time you almost died, I was the one who had to decide. And every time, I let you go.',
       'Then he held up an hourglass with my name on it, and there was only one second left on it.'];}
   }
-  const cast={},count={m:0,f:0};let place=find(input,PLACES,'city'),time='day';
+  const cast={},count={m:0,f:0},usedVoices=new Set([NARRATOR_VOICE]);let place=find(input,PLACES,'city'),time='day';
   const lines=[];
   raw.slice(0,14).forEach((r,i)=>{
     const m=r.match(/^([\w ]{1,20}):\s*(.+)$/),who=m?m[1]:'narrator',text=(m?m[2]:r).slice(0,250),t=text.toLowerCase(),n=who.toLowerCase();
     if(!cast[who]){
       const extra=/death|reaper|grim|shadow/.test(n)?'reaper':/angel|seraph/.test(n)?'angel':/king|queen|princess|prince|royal/.test(n)?'crown':/knight|paladin|guard/.test(n)?'knight':/wizard|mage|sorcerer|witch/.test(n)?'wizard':'none';
       const g=/mom|girl|queen|angel|sister|princess|grandma|woman|lily|emma|mia|sara/.test(n)?'f':'m',k=Object.keys(cast).length;
-      cast[who]={name:who,extra,voice:extra==='reaper'?'en_US-ryan-low|0.82':VOICES[g][count[g]++%3],skin:['#e8b48c','#c68a62','#f2c9a5','#8d5a3b'][k%4],shirt:extra==='angel'?'#f4f0e4':extra==='knight'?'#6e7b8b':extra==='wizard'?'#4a358a':['#3b82c4','#c0504a','#4a9a5b','#8a5cc0'][k%4],pants:'#2a2d3a',hair:['#2b1b12','#d9a441','#111118','#a8432a'][k%4]};
+      cast[who]={name:who,extra,voice:who==='narrator'?NARRATOR_VOICE:pickDistinctVoice(g,usedVoices,extra,count),skin:['#e8b48c','#c68a62','#f2c9a5','#8d5a3b'][k%4],shirt:extra==='angel'?'#f4f0e4':extra==='knight'?'#6e7b8b':extra==='wizard'?'#4a358a':['#3b82c4','#c0504a','#4a9a5b','#8a5cc0'][k%4],pants:'#2a2d3a',hair:['#2b1b12','#d9a441','#111118','#a8432a'][k%4]};
     }
     place=find(t,PLACES,place);
     time=find(t,{night:/night|dark|midnight|death/,sunset:/sunset|evening/,day:/morning|day/},time);
@@ -165,6 +166,32 @@ function prop(S,text){
     box(g,.48,.48,.12,'#ffe46b',0,2.1,.28,true).rotation.z=.55;
   }else if(/sword|fight|kill|blade/i.test(text)){
     box(g,.24,3.0,.1,'#ffd859',0,2.95,0,true);box(g,1.15,.22,.28,gold,0,1.4,0);box(g,.2,.65,.2,'#5a2e1a',0,1.02,0);
+  }else if(/\b(car|cars|taxi|suv|van|drive|driving|traffic)\b/i.test(text)){
+    g.position.set(2.4,0,.4);g.rotation.y=-.45;
+    const carCol=/taxi|yellow/i.test(text)?'#f5c518':/blue/i.test(text)?'#2e74d9':/green/i.test(text)?'#2f9e62':'#d93a3a';
+    box(g,2.2,.95,4.2,carCol,0,.95,0);
+    box(g,1.95,.85,2.2,carCol,0,1.78,-.2);
+    box(g,1.85,.62,1.9,'#9fd4ff',0,1.76,-.2);
+    for(const sx of [-1.08,1.08])for(const sz of [-1.35,1.35])add(g,new THREE.CylinderGeometry(.48,.48,.34,16),'#17181f',sx,.48,sz).rotation.z=1.57;
+    for(const sx of [-.68,.68])ball(g,.16,'#fff4b8',sx,1.02,2.14,true);
+  }else if(/\b(tower|towers|skyscraper|skyline|spire|downtown)\b/i.test(text)){
+    g.position.set(3.2,0,-3.5);
+    box(g,2.6,12.5,2.6,'#6b7b94',0,6.25,0);
+    box(g,2.0,3.2,2.0,'#8ea2bf',0,13.8,0);
+    cone(g,1.35,2.6,'#ffd866',0,16.7,0);
+    for(let y=2;y<=11;y+=2.2)for(const sx of [-.7,.7])box(g,.55,.85,.12,'#ffe484',sx,y,1.34,true);
+  }else if(/\b(house|houses|cottage|home|mansion|neighborhood)\b/i.test(text)){
+    g.position.set(2.8,0,-2.4);g.rotation.y=-.35;
+    box(g,3.8,3.2,3.4,'#efe6d5',0,1.6,0);
+    cone(g,3.2,2.2,'#9c3d2e',0,4.3,0).rotation.y=.785;
+    box(g,0.9,1.8,.16,'#5c3a21',0,.9,1.72);
+    for(const sx of [-1.2,1.2])box(g,.95,.95,.16,'#bfe6ff',sx,1.95,1.72,true);
+  }else if(/\b(street|road|crosswalk|avenue|highway|lamp|sign)\b/i.test(text)){
+    g.position.set(2.2,0,.8);
+    box(g,2.8,.08,5.6,'#373c47',0,.04,0);
+    for(let z=-2;z<=2;z+=1.3)box(g,.24,.09,.65,'#ffd84a',0,.05,z);
+    add(g,new THREE.CylinderGeometry(.08,.1,4.8,10),'#2b2f38',-1.25,2.4,-2.2);
+    ball(g,.28,'#ffe58f',-1.25,4.9,-2.2,true);
   }else return;
   S.add(g);
 }
@@ -224,7 +251,12 @@ function decor(S,place,time,sky){
     [-4,4].forEach(x=>{cyl(.1,.1,1.4,'#5a3a22',x,3.5,-8);blob(.35,'#ffb030',x,4.5,-8,1,1.6,1,true);const l=new THREE.PointLight('#ff9030',1.2,14);l.position.set(x,4.5,-7);S.add(l)});
   }else if(['city','street','rooftop'].includes(place)){
     const win=['#8a4a42','#3f5078','#665c74','#b0875a'].map(c=>paint(128,256,x=>{x.fillStyle=c;x.fillRect(0,0,128,256);for(let r=0;r<7;r++)for(let k=0;k<3;k++){x.fillStyle='#eee6d8';x.fillRect(12+k*38,14+r*34,28,24);x.fillStyle=night?((r*5+k*3)%4?'#ffd97a':'#232844'):'#8fc4e8';x.fillRect(15+k*38,17+r*34,22,18)}}));
-    for(let i=0;i<22;i++){const h=8+i*7%13,x=-52+i*5,m=flat(4.4,h,3,'#fff',x,h/2-(place==='rooftop'?6:0),-42-i%3*3);m.material.map=win[i%4]}
+    for(let i=0;i<26;i++){
+      const isTower=i%4===0;
+      const h=(isTower?18:9)+(i*7)%13,w=isTower?5.4:4.4,x=-62+i*4.8,z=-44-i%3*4;
+      const m=flat(w,h,3.2,'#fff',x,h/2-(place==='rooftop'?6:0),z);m.material.map=win[i%4];
+      if(isTower&&place!=='rooftop'){flat(w*.62,3.4,2.4,win[(i+2)%4],x,h+1.7,z);cone(S,w*.42,2.8,'#ffd866',x,h+4.8,z)}
+    }
     if(place==='rooftop'){
       flat(30,1.2,.6,'#8a7f78',0,.6,-7);flat(30,.25,.9,'#c9beb2',0,1.3,-7);
       [-7,7].forEach(x=>{box(S,2.4,1.6,2,'#9aa0a8',x,.8,-4);cyl(.7,.7,.15,'#444',x,1.7,-4)});
@@ -236,7 +268,8 @@ function decor(S,place,time,sky){
       [-3.9,3.9].forEach(x=>flat(1.6,.16,60,'#a8a29a',x,.08,-20));
       for(let z=6;z>-40;z-=3.5)flat(.22,.04,1.8,'#ffd84a',0,.02,z);
       for(let k=0;k<7;k++)flat(.55,.04,2.4,'#eee',-2.4+k*.8,.03,-6);
-      [[-5.6,-3,'#d93a3a'],[5.8,-9,'#2f6fd0']].forEach(([x,z,c])=>{box(S,2,.9,4,c,x,.9,z);box(S,1.8,.8,2,c,x,1.65,z-.2);box(S,1.85,.55,1.6,'#9fd4ff',x,1.7,z-.2);for(const a of [-1,1])for(const b of [-1.3,1.3])cyl(.45,.45,.3,'#161616',x+a,.45,z+b).rotation.z=1.57;[-.6,.6].forEach(o=>ball(S,.14,'#fff6c0',x+o,.95,z+2.02,true))});
+      [[-5.6,-3,'#d93a3a'],[5.8,-9,'#2f6fd0'],[-1.8,-14,'#f5c518'],[1.9,-22,'#2f9e62']].forEach(([x,z,c])=>{box(S,2,.9,4,c,x,.9,z);box(S,1.8,.8,2,c,x,1.65,z-.2);box(S,1.85,.55,1.6,'#9fd4ff',x,1.7,z-.2);for(const a of [-1,1])for(const b of [-1.3,1.3])cyl(.45,.45,.3,'#161616',x+a,.45,z+b).rotation.z=1.57;[-.6,.6].forEach(o=>ball(S,.14,'#fff6c0',x+o,.95,z+2.02,true))});
+      [[-14,-16,'#efe6d5','#9c3d2e'],[14,-20,'#e8dfd1','#3b6ea5'],[-15,-28,'#f4ead8','#c86428']].forEach(([hx,hz,wc,rc])=>{box(S,5.2,4.2,4.6,wc,hx,2.1,hz);cone(S,4.4,2.8,rc,hx,5.6,hz).rotation.y=.785;flat(1.2,2.2,.2,'#5b3822',hx,1.1,hz+2.35);for(const wx of [-1.4,1.4])flat(1.1,1.1,.18,lit,hx+wx,2.4,hz+2.35,true)});
       cyl(.25,.3,.9,'#e33',4.4,.45,-2);ball(S,.27,'#e33',4.4,.95,-2);
     }
   }else if(place==='forest'||place==='snow'){
@@ -336,41 +369,54 @@ const NAME_POOL=['Aria','Toby','Zara','Milo','Nora','Kai','Pip','Rory','Cleo','B
 const COLOR_POOL=['#3b82c4','#d94a4a','#2f9e62','#8e5cc4','#e08a2e','#2a9d8f','#d45b8a','#5c7cfa'];
 const HAIR_POOL=['#2b1b12','#d9a441','#171820','#a8432a','#5b6c82','#b85d9b'];
 const ALL_PLACES=['castle','city','school','bedroom','house','hospital','forest','mountains','rooftop','heaven','space','beach','street','cave','desert','snow'];
-const ALL_VOICES=['en_US-ryan-low|1','en_US-danny-low|1','en_US-ryan-low|1.15','en_US-amy-low|1','en_US-kathleen-low|1','en_US-amy-low|1.14','en_GB-alan-low|1'];
+const ALL_VOICES=['en_US-ryan-low|0.94','en_US-danny-low|1.08','en_US-ryan-low|1.18','en_US-amy-low|0.96','en_US-kathleen-low|1.07','en_US-amy-low|1.16','en_GB-alan-low|1.05'];
+
+
+function pickDistinctVoice(g, usedVoices, extra, count){
+  if(extra==='reaper')return 'en_US-ryan-low|0.82';
+  const pool=[...(VOICES[g]||VOICES.m), ...ALL_VOICES].filter(v=>v!==NARRATOR_VOICE);
+  const unused=pool.filter(v=>!usedVoices.has(v));
+  const chosen=unused.length?unused[count[g]++%unused.length]:pool[count[g]++%pool.length];
+  usedVoices.add(chosen);
+  return chosen;
+}
 
 function buildFreshFallback(seedText){
   const rng=Math.random;
   const pickRand=arr=>arr[Math.floor(rng()*arr.length)];
   const names=[...NAME_POOL].sort(()=>rng()-.5).slice(0,3);
-  const voices=[...ALL_VOICES].sort(()=>rng()-.5);
+  const usedVoices=new Set([NARRATOR_VOICE]);
+  const vCount={m:0,f:0};
   const cast=names.map((name,idx)=>{
     const extra=pickRand(['none','crown','knight','wizard','halo','reaper','angel']);
     const body=idx===2?pickRand(['person','animal','robot','ball']):'person';
+    const g=idx%2===0?'f':'m';
     return{
       name,
       extra,
       body,
-      voice:voices[idx%voices.length],
+      voice:pickDistinctVoice(g,usedVoices,extra,vCount),
       skin:pickRand(['#e8b48c','#c68a62','#f2c9a5','#8d5a3b']),
       shirt:pickRand(COLOR_POOL),
       pants:pickRand(['#2a2d3a','#3b4252','#4a3525','#23395d']),
       hair:pickRand(HAIR_POOL)
     };
   });
+  cast.push({name:'narrator',extra:'none',body:'person',voice:NARRATOR_VOICE,skin:'#e8b48c',shirt:'#3b82c4',pants:'#2a2d3a',hair:'#2b1b12'});
   const places=[...ALL_PLACES].sort(()=>rng()-.5).slice(0,5);
   const times=['day','sunset','night'].sort(()=>rng()-.5);
   const shots=['wide','medium','close'];
   const actions=['idle','walk','jump','shake','fall'];
   const cleanIdea=(seedText||pickRand(RANDOM_SEEDS)).replace(/[.!?]+$/,'').trim();
   const templates=[
-    `${names[0]}: Did you just see what happened right after ${cleanIdea.toLowerCase()}?`,
+    `Once upon a time, the story began when ${cleanIdea.toLowerCase()} unfolded before everyone's eyes.`,
+    `${names[0]}: Did you just see what happened right after that started?`,
+    `Suddenly the ground shifted, pulling ${names[1]} and ${names[2]} into a brand-new scene.`,
     `${names[1]}: I can barely believe it, and the shadows are already moving.`,
     `${names[2]}: Keep your voice down and follow me through the next turn.`,
-    `${names[0]}: Why does this place look completely different from a minute ago?`,
-    `${names[1]}: Because every step changes what shows up around us next.`,
-    `${names[2]}: Watch out ahead, something bright just dropped onto the ground!`,
+    `Before long, a strange clue appeared right where they least expected it.`,
     `${names[0]}: Wait a second, this clue was meant for us the whole time.`,
-    `${names[1]}: Let us grab it and get out before the clock strikes twelve.`
+    `${names[1]}: Let us grab it and finish this adventure together.`
   ];
   const lines=templates.map((rawLine,idx)=>{
     const m=rawLine.match(/^([\w ]{1,20}):\s*(.+)$/);
@@ -419,18 +465,22 @@ Rules: 2-4 invented characters. If the idea is about an object or animal, make i
   return null;
 }
 function clean(j){
-  const cast={},count={m:Math.floor(Math.random()*3),f:Math.floor(Math.random()*3)};
+  const cast={},count={m:Math.floor(Math.random()*3),f:Math.floor(Math.random()*3)},usedVoices=new Set([NARRATOR_VOICE]);
   const make=(c,name)=>{const g=c.gender==='f'?'f':'m',extra=pick(c.extra,['halo','angel','reaper','crown','knight','wizard'],'none');
-    return cast[name]={name,extra,body:pick(c.body,['wall','ball','box','animal','robot'],'person'),voice:ALL_VOICES[(count[g]+++Math.floor(Math.random()*ALL_VOICES.length))%ALL_VOICES.length],skin:hex(c.skin,'#e8b48c'),shirt:hex(c.shirt,'#3b82c4'),pants:hex(c.pants,'#2a2d3a'),hair:hex(c.hair,'#2b1b12')}};
+    return cast[name]={name,extra,body:pick(c.body,['wall','ball','box','animal','robot'],'person'),voice:pickDistinctVoice(g,usedVoices,extra,count),skin:hex(c.skin,'#e8b48c'),shirt:hex(c.shirt,'#3b82c4'),pants:hex(c.pants,'#2a2d3a'),hair:hex(c.hair,'#2b1b12')}};
   (j.cast||[]).forEach(c=>c.name&&make(c,String(c.name)));
   if(!Object.keys(cast).length)make({},'Sam');
   const lines=j.lines.filter(l=>l&&l.text).slice(0,14).map(l=>{
     const who=cast[l.who]?l.who:'narrator',onscreen=cast[l.onscreen]?l.onscreen:cast[who]?who:Object.keys(cast)[0];
     return{who,onscreen,text:String(l.text).slice(0,250),setting:pick(l.setting,'castle city school bedroom house hospital forest mountains rooftop heaven space beach street cave desert snow'.split(' '),'city'),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle')};
   });
+  if(!lines.some(l=>l.who==='narrator')&&lines.length){
+    const first=lines[0];
+    lines.unshift({who:'narrator',onscreen:first.onscreen,text:'And so the story begins as '+first.text.replace(/^[^:]+:\s*/,''),setting:first.setting,time:first.time,shot:'wide',action:'idle'});
+  }
   const list=Object.values(cast);
-  if(lines.some(l=>l.who==='narrator'))cast.narrator={voice:'en_GB-alan-low|1'};
-  return{cast:list.concat(cast.narrator?[{...cast.narrator,name:'narrator'}]:[]),lines};
+  if(lines.some(l=>l.who==='narrator'))cast.narrator={name:'narrator',voice:NARRATOR_VOICE};
+  return{cast:list.concat(cast.narrator?[cast.narrator]:[]),lines};
 }
 function makeThing(d){
   const c=new THREE.Group(),b=d.body,col=d.shirt;
