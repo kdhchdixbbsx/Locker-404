@@ -13,7 +13,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <select id="len" style="box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #343b49;background:#151922;color:#fff;font:16px system-ui"><option value="1">Length: 1 minute</option><option value="1.5">Length: 1½ minutes</option><option value="2">Length: 2 minutes</option><option value="2.5" selected>Length: 2½ minutes</option><option value="3">Length: 3 minutes</option></select>
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 36</p>
+<p style="font-size:12px;opacity:.6">Version 37</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -419,7 +419,7 @@ function readStory(t){
   return{cast,lines};
 }
 const CAFE=/caf[eé]|coffee|bakery|diner|restaurant/i;
-const builtin=p=>GALA.test(p)?'gala':LAIR.test(p)?'lair':SEA.test(p)?'harbor':CAFE.test(p)?'cafe':/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
+const builtin=p=>/\b(arena|colosseum|coliseum)\b/i.test(p)?'arena':GALA.test(p)?'gala':LAIR.test(p)?'lair':SEA.test(p)?'harbor':CAFE.test(p)?'cafe':/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
 let designs={},props=[];
 const num=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
 function shape(g,q){
@@ -604,7 +604,7 @@ function tree(){
 }
 async function design(idea,story,writers){
   designs={};props=[];
-  const places=[...new Set(story.lines.map(l=>l.place))].filter(x=>!STREETS.test(x)&&!CAFE.test(x)&&!LAIR.test(x)&&!GALA.test(x)&&!SEA.test(x)).slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
+  const places=[...new Set(story.lines.map(l=>l.place))].filter(x=>!STREETS.test(x)&&!CAFE.test(x)&&!LAIR.test(x)&&!GALA.test(x)&&!/arena|colosseum|coliseum/.test(x)&&!SEA.test(x)).slice(0,4),beings=story.cast.filter(c=>c.body&&c.body!=='person');
   const sys=`You are a 3D set builder. Build what the user's story needs out of simple shapes. Reply with compact JSON only:
 {"sets":{"<place>":{"indoor":false,"ground":"#hex","sky":"#hex","things":[{"name":"what it is","parts":[["box",x,y,z,width,height,depth,"#hex",rx,ry,rz]],"at":[[x,z,turnDegrees]]}]}},"props":[{"name":"object","size":4,"color":"#hex","parts":[["box",x,y,z,width,height,depth,"#hex"]]}],"models":{"<character>":[["box",x,y,z,width,height,depth,"#hex"]]}}
 Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a part, angles in degrees and optional. A person is 5 units tall and stands at 0,0,0; the camera looks toward -z. Put things at z from -30 to 2, leaving x -4..4 near z 0 clear. Make each thing recognisable with 10-22 parts including trim, edges and small details (a car needs body, hood, cabin, windows, lights, bumpers, four wheels with hubs) and repeat it with "at". 4-8 kinds of thing per place, matching the user's words. props: every physical object the prompt names (not people or places), however unusual, such as a spaceship, piano or giant donut, 10-25 parts each, size is its largest side in units. Models are only for the listed non-person characters: 8-25 parts, about 4 units tall, facing +z, with eyes.`;
@@ -674,6 +674,9 @@ async function objects(idea,writers){
 }
 const GALA=/\b(gala|ballroom|party|banquet|wedding|reception|prom)\b/i;
 function follow(idea,story){
+  if(/\b(arena|colosseum|coliseum)\b/i.test(idea)&&!LAIR.test(idea)&&!GALA.test(idea)&&!SEA.test(idea)&&!CAFE.test(idea)&&!STREETS.test(idea)){
+    story.lines.forEach(l=>{l.place='arena';l.setting='arena'});return;
+  }
   const spots=[['gala','gala|ballroom|banquet|party|wedding|reception|prom'],['lair','lair|hideout|hidden base|secret base|headquarters|base'],['harbor','harbou?r|docks?|pier|marina|bay|sea|ocean'],['cafe','caf[eé]|diner|restaurant|bakery'],['street','streets?|downtown|alley|road']];
   let now=LAIR.test(idea)?'lair':null,before='';
   story.lines.forEach(l=>{
@@ -866,7 +869,7 @@ async function record(ac,lines,cast,lead){
     const x=line.text.toLowerCase();line.mood=/\b(what|how|wait|no way|impossible)\b|\?!/.test(x)?'shock':/\b(sorry|cry|lost|miss|alone|died|goodbye)\b/.test(x)?'sad':/\b(love|yay|thank|haha|amazing|finally|yes)\b/.test(x)?'happy':/!|\b(never|stop|hate|how dare)\b/.test(x)?'angry':'calm';who=makeChar(d,line.mood);S.add(who);hold(who,d.item);prop(S,line.text);
     fx=effect(line.fx);if(fx)S.add(fx);
     if(!made&&(line.setting==='throne'||line.setting==='academy'))for(let k=0;k<6;k++){const s=k%2?1:-1,o=makeChar({name:'guard'+k,voice:'',extra:'none',skin:['#e8b48c','#c68a62','#8d5a3b'][k%3],shirt:line.setting==='throne'?'#8c8f9e':['#5b3f8c','#27408f','#6b4a2f'][k%3],pants:'#2a2d3a',hair:['#2b1b12','#d9a441','#ddd'][k%3]},'calm');o.position.set(s*(3.6+(k>>1)*.5),0,-3-(k>>1)*2);o.rotation.y=-s*.6;S.add(o)}
-    const other=Object.values(cast).find(c=>c!==d&&c.name!=='narrator'&&(c.extra!=='none'||line.fx!=='none'||line.setting==='arena'));
+    const other=Object.values(cast).find(c=>c.name!==d.name&&c.name!=='narrator'&&(c.extra!=='none'||line.fx!=='none'||line.setting==='arena'));
     extra=null;if(other){const o=extra=makeChar({...other,outfit:line.worn[other.name]},'angry');hold(o,other.item);o.position.set(i%2?2.4:-2.4,0,-3);o.rotation.y=i%2?-.4:.4;S.add(o)}
     line.words=line.text.replace(/\[.*?\]/g,'').trim().split(/\s+/);
   }
@@ -908,10 +911,11 @@ async function record(ac,lines,cast,lead){
     if(S.water){S.water(t+i*3);if(shot==='wide'||shot==='medium'){cam.position.set(side*2,4.6,15*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,2.6,-5)}}
     if(S.crowd){S.crowd.children.forEach((o,k)=>{o.position.y=Math.abs(Math.sin(t*2.2+k*1.7))*.07;o.rotation.y=o.userData.turn+Math.sin(t*1.3+k)*.25});
       if(shot==='wide'||shot==='medium'){cam.position.set(side*2,4.8,14*zoom);cam.fov=48;cam.updateProjectionMatrix();cam.lookAt(0,2.6,-4)}}
+    if(line.setting==='arena'&&(shot==='wide'||shot==='medium')){cam.position.set(side*2.5,5.2,15*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,2.8,-5)}
     paintFrame(t,p,shot);
   }
   function paintFrame(t,p,shot){
-    const actors=[who,extra].filter(c=>c&&c.visible),soft=line.setting!=='gala'&&line.setting!=='harbor'&&line.setting!=='lair'&&!work&&shot==='close'||!work&&shot==='medium'||shot==='low';
+    const actors=[who,extra].filter(c=>c&&c.visible),soft=line.setting!=='arena'&&line.setting!=='gala'&&line.setting!=='harbor'&&line.setting!=='lair'&&!work&&shot==='close'||!work&&shot==='medium'||shot==='low';
     R.render(S,cam);
     small.drawImage(R.domElement,0,0,420,746);
     if(soft){
