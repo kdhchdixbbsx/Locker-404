@@ -12,7 +12,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <textarea id="prompt">My guardian angel turned out to be Death</textarea>
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 25</p>
+<p style="font-size:12px;opacity:.6">Version 26</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -541,6 +541,11 @@ Shapes: box, ball, cyl, cone. y is up, ground is y=0, x y z is the centre of a p
     }catch(e){console.warn(e)}finally{clearTimeout(timer)}
   }
 }
+// "2 1/2 minute", "2.5 min" or "3 minutes" in the prompt sets the length (about 22 lines a minute, 3 at most)
+function wanted(idea){
+  const m=idea.match(/(\d+(?:\.\d+)?)(\s*(?:1\/2|½|and a half))?[\s-]*min/i);
+  return m?Math.round(Math.min(3,+m[1]+(m[2]?.5:0))*22):20;
+}
 async function aiStory(idea){
   const sys=`You write original vertical cartoon shorts. Turn the user's idea, however tiny, into a first-person story like a viral roblox short. The user's prompt comes first: keep exactly the people, names, place and events it asks for, show them from the first line, and match its mood. An everyday prompt gets a funny or heartwarming everyday story with a small twist and NO magic, fights or hidden powers. Use rivals, powers and battles only if the prompt calls for action or fantasy. The first cast member is the hero. Reply with JSON only:
 {"cast":[{"name":"","body":"person, or what it is, such as car, dragon, dog, tree","gender":"m|f","skin":"#hex","shirt":"#hex","pants":"#hex","hair":"#hex","extra":"none|halo|angel|reaper|crown","item":"none|sword|staff"}],
@@ -561,9 +566,9 @@ Rules: 2-4 invented characters. If the idea is about an object or animal, make i
   writers.push(['https://text.pollinations.ai/openai','openai-fast'],['https://api.llm7.io/v1/chat/completions','default']);
   for(const [url,model,auth] of [...writers,...writers]){
     const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),60000),headers={'Content-Type':'application/json'};
-    const body={model,temperature:.9,messages:[{role:'system',content:sys+'\nAny idea works, even one word or nonsense: invent the rest and use the closest setting and body. Keep the JSON compact.'},{role:'user',content:idea}]};
+    const body={model,temperature:.9,messages:[{role:'system',content:sys.replace('Exactly 20 lines','Exactly '+wanted(idea)+' lines')+'\nAny idea works, even one word or nonsense: invent the rest and use the closest setting and body. Keep the JSON compact.'},{role:'user',content:idea}]};
     if(auth){
-      headers.Authorization='Bearer '+auth;body.max_completion_tokens=5000;
+      headers.Authorization='Bearer '+auth;body.max_completion_tokens=wanted(idea)>30?6500:5000;
       if(model.includes('gpt-oss'))body.reasoning_effort='low';
     }
     try{
@@ -591,7 +596,7 @@ function clean(j){
     return cast[name]={name,extra,item:pick(c.item,['sword','staff'],'none'),body:String(c.body||'person').toLowerCase().slice(0,30),voice:extra==='reaper'?'en_US-ryan-low|0.82':VOICES[g][count[g]++%VOICES[g].length],skin:hex(c.skin,'#e8b48c'),shirt:hex(c.shirt,'#3b82c4'),pants:hex(c.pants,'#2a2d3a'),hair:hex(c.hair,'#2b1b12')}};
   (j.cast||[]).forEach(c=>c.name&&make(c,String(c.name)));
   if(!Object.keys(cast).length)make({},'Sam');
-  const lines=j.lines.filter(l=>l&&l.text).slice(0,24).map(l=>{
+  const lines=j.lines.filter(l=>l&&l.text).slice(0,70).map(l=>{
     const who=cast[l.who]?l.who:'narrator',onscreen=cast[l.onscreen]?l.onscreen:cast[who]?who:Object.keys(cast)[0];
     return{who,onscreen,text:String(l.text).slice(0,250),place:String(l.setting||'city').toLowerCase().slice(0,40),setting:builtin(String(l.setting||'city').toLowerCase()),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle'),fx:pick(l.fx,['magic','fire','sparks'],'none')};
   });
