@@ -13,7 +13,7 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <select id="len" style="box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #343b49;background:#151922;color:#fff;font:16px system-ui"><option value="1">Length: 1 minute</option><option value="1.5">Length: 1½ minutes</option><option value="2">Length: 2 minutes</option><option value="2.5" selected>Length: 2½ minutes</option><option value="3">Length: 3 minutes</option></select>
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 35</p>
+<p style="font-size:12px;opacity:.6">Version 36</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
@@ -758,7 +758,7 @@ function clean(j){
   if(!Object.keys(cast).length)make({},'Sam');
   const lines=j.lines.filter(l=>l&&l.text).slice(0,90).map(l=>{
     const who=cast[l.who]?l.who:'narrator',onscreen=cast[l.onscreen]?l.onscreen:cast[who]?who:Object.keys(cast)[0];
-    return{who,onscreen,text:String(l.text).slice(0,250),place:String(l.setting||'city').toLowerCase().slice(0,40),setting:builtin(String(l.setting||'city').toLowerCase()),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake','fall'],'idle'),outfit:OUTFITS.includes(l.outfit)?l.outfit:'',fx:pick(l.fx,['magic','fire','sparks'],'none')};
+    return{who,onscreen,text:String(l.text).slice(0,250),place:String(l.setting||'city').toLowerCase().slice(0,40),setting:builtin(String(l.setting||'city').toLowerCase()),time:pick(l.time,['day','sunset','night'],'day'),shot:pick(l.shot,['wide','medium','close'],'medium'),action:pick(l.action,['walk','jump','shake'],l.action==='fall'?'shake':'idle'),outfit:OUTFITS.includes(l.outfit)?l.outfit:'',fx:pick(l.fx,['magic','fire','sparks'],'none')};
   });
   const list=Object.values(cast);
   if(lines.some(l=>l.who==='narrator'))cast.narrator={voice:/amy|kathleen/.test(list[0].voice)?'en_US-amy-low|1.06':'en_GB-alan-low|1.08'};
@@ -860,7 +860,7 @@ async function record(ac,lines,cast,lead){
       if(i>3&&!line.text.toLowerCase().includes(word))return;
       const thing=WHEELS.test(name)?car(q.color):PETS.test(name)?pet(name,q.color):BUILDINGS.test(name)?building(q.color,n):/\btrees?\b/i.test(name)?tree():Array.isArray(q.parts)&&q.parts.length?model(q.parts):null;
       if(!thing)return;
-      const big=BUILDINGS.test(name),o=fit(thing,num(q.size,1,big?14:5,3));o.position.set(spots[n][0],0,big?-13:spots[n][1]);S.add(o);shown.push({o,word:name.toLowerCase().split(' ').pop().replace(/s$/,'')});
+      const big=BUILDINGS.test(name),o=fit(thing,num(q.size,1,big?14:2.4,2));o.position.set(spots[n][0],0,big?-13:spots[n][1]);S.add(o);shown.push({o,word:name.toLowerCase().split(' ').pop().replace(/s$/,'')});
     });
     const base=cast[line.onscreen]||cast[line.who]||lead,d={...base,outfit:line.worn[base.name]};
     const x=line.text.toLowerCase();line.mood=/\b(what|how|wait|no way|impossible)\b|\?!/.test(x)?'shock':/\b(sorry|cry|lost|miss|alone|died|goodbye)\b/.test(x)?'sad':/\b(love|yay|thank|haha|amazing|finally|yes)\b/.test(x)?'happy':/!|\b(never|stop|hate|how dare)\b/.test(x)?'angry':'calm';who=makeChar(d,line.mood);S.add(who);hold(who,d.item);prop(S,line.text);
@@ -898,8 +898,8 @@ async function record(ac,lines,cast,lead){
     if(who.isPet){cam.position.set(side*(1+p*2),2.8,(9.5-1.5*p)*zoom);cam.fov=40;cam.updateProjectionMatrix();cam.lookAt(0,1.7,0)}
     if(work&&(shot==='wide'||shot==='medium')){cam.position.set(side*2,3.6,14*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,4.6,-5)}
     if(line.setting==='lair'&&(shot==='wide'||shot==='medium')){cam.position.set(side*1.5,5,15*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,2.4,-4)}
-    const star=shown.find(x=>line.text.toLowerCase().includes(x.word))||(i>0&&i<=shown.length?shown[i-1]:null);
-    if(star&&t<1.8){const at=star.o.position;cam.position.set(at.x*.5,3.8,at.z+10-t*.5);cam.fov=42;cam.updateProjectionMatrix();cam.lookAt(at.x,1.6,at.z);who.visible=false;if(extra)extra.visible=false;shot='wide'}
+    const star=shown.find(x=>line.text.toLowerCase().includes(x.word));
+    if(star&&t<1.8){const at=star.o.position;cam.position.set(at.x*.3,4.2,12.5-t*.5);cam.fov=46;cam.updateProjectionMatrix();cam.lookAt(at.x*.5,2.2,at.z*.5);shot='wide'}
     else who.visible=true;
     // the moment of changing: a spin, a burst of sparkles and a full-body view
     if(line.changed&&t<1.6){who.visible=true;who.rotation.y=Math.max(0,1-t/1.1)*Math.PI*4;cam.position.set(0,3.4,13);cam.fov=40;cam.updateProjectionMatrix();cam.lookAt(0,2.6,0);if(extra)extra.visible=false;
