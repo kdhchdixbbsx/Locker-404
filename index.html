@@ -13,12 +13,14 @@ canvas,video{width:100%;border-radius:12px;background:#000}a.save{display:block;
 <input id="key" type="password" placeholder="Groq key (free, paste once)">
 <select id="len" style="box-sizing:border-box;width:100%;margin:6px 0;padding:12px;border-radius:10px;border:1px solid #343b49;background:#151922;color:#fff;font:16px system-ui"><option value="1">Length: 1 minute</option><option value="1.5">Length: 1½ minutes</option><option value="2">Length: 2 minutes</option><option value="2.5" selected>Length: 2½ minutes</option><option value="3">Length: 3 minutes</option></select>
 <button id="go">Generate</button>
-<p style="font-size:12px;opacity:.6">Version 39</p>
+<p style="font-size:12px;opacity:.6">Version 43</p>
 <p id="status">Type a story idea, or a script with one "Name: words" per line. Then tap Generate.</p>
 <progress id="bar" max="100" value="0" hidden style="width:100%;height:18px;accent-color:#e0474c"></progress>
 <canvas id="out" width="720" height="1280"></canvas>
 <div id="result"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const VOICES={m:['en_US-ryan-low|1','en_US-danny-low|1','en_US-ryan-low|1.15'],f:['en_US-amy-low|1','en_US-kathleen-low|1','en_US-amy-low|1.14']};
@@ -145,9 +147,113 @@ function dress(c,o,color){
   if(o==='royal'){const cape=b(2.1,2.8,.1,'#8e1f2e',0,1.65,-.64);cape.rotation.x=.18;b(1.7,.35,1.05,'#ffffff',0,2.9,0);for(let k=0;k<5;k++)ball(c,.05,'#222222',-.6+k*.3,2.9,.55);b(.2,1.4,.08,gold,0,2.1,.45);
     ring(c,.6,.08,gold,0,4.62,0).rotation.x=1.57;for(let k=0;k<8;k++)cone(c,.11,.38,gold,Math.cos(k*.785)*.6,4.82,Math.sin(k*.785)*.6)}
 }
+// KayKit Adventurers by Kay Lousberg (CC0): artist-made, animated characters for fantasy stories
+const KIT='https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/main/addons/kaykit_character_pack_adventures/Characters/gltf/';
+const FANTASY=/\b(medieval|knights?|mages?|wizards?|sorcer\w*|colosseum|coliseum|arena|kingdom|castle|dungeon|barbarians?|dragons?)\b/i;
+const kits={};
+async function loadKits(cast,lead){
+  Object.values(cast).forEach(c=>delete c.kit);
+  if(!FANTASY.test(brief)||!THREE.GLTFLoader||!THREE.SkeletonUtils)return;
+  const people=Object.entries(cast).filter(([n,c])=>n!=='narrator'&&(!c.body||c.body==='person')&&!/reaper|angel/.test(c.extra||''));
+  const mage=/\b(mage|wizard|sorcer\w*|witch)\b/i;
+  people.forEach(([n,c],i)=>{c.kit=c===lead||c.name===lead.name?'Knight':mage.test(n)||(i===1&&mage.test(brief))?'Mage':['Rogue','Barbarian','Rogue_Hooded'][i%3]});
+  for(const name of new Set(people.map(([n,c])=>c.kit))){
+    if(kits[name])continue;
+    bar(60,'Loading 3D characters…');
+    try{
+      kits[name]=await new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('timed out')),45000);new THREE.GLTFLoader().load(KIT+name+'.glb',g=>{clearTimeout(timer);ok(g)},undefined,e=>{clearTimeout(timer);no(e)})});
+      kits[name].scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;if(o.material.map)o.material.map.encoding=THREE.LinearEncoding}});
+    }catch(e){console.warn('Model not loaded',name,e)}
+  }
+}
+// KayKit City Builder Bits (CC0): artist-made buildings, cars and street furniture
+const CITYREPO='https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0/main/';
+const TOWN=/\b(city|town|village|street|road|downtown|houses?|home|neighbou?rhood|suburb)\b/i;
+const city={},cityNames=['building_A','building_B','building_C','building_D','building_E','building_F','building_G','building_H','car_sedan','car_taxi','car_police','car_hatchback','streetlight','bench','bush','firehydrant'];
+let cityNote='';
+async function loadCity(lines){
+  cityNote='';
+  if(!THREE.GLTFLoader||Object.keys(city).length||!(TOWN.test(brief)||lines.some(l=>l.setting==='street'||l.setting==='city')))return;
+  const get=url=>new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('timed out')),20000);new THREE.GLTFLoader().load(url,g=>{clearTimeout(timer);ok(g.scene)},undefined,e=>{clearTimeout(timer);no(e)})});
+  bar(60,'Loading the city models…');
+  let base='';
+  for(const dir of ['addons/kaykit_city_builder_bits/Assets/gltf/','addons/kaykit_city_builder_bits/Assets/gLTF/','addons/kaykit_city_builder_bits/gltf/']){
+    try{city.building_A=await get(CITYREPO+dir+'building_A.gltf');base=CITYREPO+dir;break}catch(e){console.warn(e)}
+  }
+  if(!base){cityNote=' The city models could not be downloaded, so the built-in city was used.';return}
+  await Promise.all(cityNames.slice(1).map(async n=>{try{city[n]=await get(base+n+'.gltf')}catch(e){console.warn(n,e)}}));
+  Object.values(city).forEach(m=>m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.material.map)o.material.map.encoding=THREE.LinearEncoding}}));
+}
+function townSet(time){
+  const S=customSet({ground:'#8d939c',sky:'#8fcaff',indoor:true,things:[]},time);S.background=skyline(time);
+  const flat=(w,h,d,c,x,y,z)=>add(S,new THREE.BoxGeometry(w,h,d),c,x,y,z);
+  flat(9,.06,90,'#3b3f48',0,.03,-28);for(let z=12;z>-60;z-=4)flat(.22,.02,1.8,'#f2d24b',0,.08,z);
+  for(const x of [-6.2,6.2])flat(3.2,.22,90,'#c9c6bd',x,.11,-28);
+  const place=(name,size,x,z,turn,byHeight)=>{const src=city[name];if(!src)return;const m=src.clone(true),b=new THREE.Box3().setFromObject(m),v=b.getSize(new THREE.Vector3()),k=size/Math.max(.01,byHeight?v.y:Math.max(v.x,v.z));
+    m.scale.setScalar(k);m.position.set(x,-b.min.y*k,z);m.rotation.y=turn;S.add(m)};
+  const houses='ABCDEFGH'.split('').map(l=>'building_'+l).filter(n=>city[n]);
+  for(let i=0;i<8;i++)for(const side of [-1,1])place(houses[(i*2+(side+1)/2)%houses.length],6.4,side*11,1-i*6.8,-side*Math.PI/2);
+  for(let i=0;i<5;i++)place(houses[i%houses.length],7,-14+i*7,-58,0);
+  [['car_sedan',-3,-7,0],['car_taxi',3,-13,Math.PI],['car_police',-3,-22,0],['car_hatchback',3,-4,Math.PI]].forEach(([n,x,z,t])=>place(n,3.8,x,z,t));
+  for(const z of [-3,-15,-27])for(const x of [-5.3,5.3])place('streetlight',5.5,x,z,x>0?-Math.PI/2:Math.PI/2,true);
+  place('bench',2.4,-6.4,-6,Math.PI/2);place('firehydrant',1,5.4,-6,0,true);place('bush',1.3,6.8,-10,0,true);
+  return S;
+}
+function wipeTown(S){try{wipe(S)}catch(e){console.warn(e)}}
+// extra CC0 KayKit packs, added into the matching built-in sets. A pack that fails to load is simply left out.
+const GH='https://raw.githubusercontent.com/KayKit-Game-Assets/';
+const PACKS={
+  dungeon:{sets:['cave','lair','throne'],dir:GH+'KayKit-Dungeon-Remastered-1.0/main/addons/kaykit_dungeon_remastered/Assets/gltf/',ends:['.gltf.glb','.glb','.gltf'],
+    // name, height, x, z, turn
+    spots:[['pillar_decorated',7,-7.5,-9,0],['pillar_decorated',7,7.5,-9,0],['barrel_large',1.8,-5.4,-5,0],['crates_stacked',2.6,5.6,-6,-.4],['torch_mounted',1.8,-4.6,-10,0],['torch_mounted',1.8,4.6,-10,0],['table_long',1.5,-6,-7,.5],['chest',1.4,4.8,-3.5,-.5]]},
+  furniture:{sets:['bedroom','cafe'],dir:GH+'KayKit-Furniture-Bits-1.0/main/addons/kaykit_furniture_bits/Assets/gltf/',ends:['.gltf','.gltf.glb','.glb'],
+    spots:[['couch',2.2,-5.4,-5.5,.5],['lamp_standing',4.6,5.6,-6,0],['shelf_B_large_decorated',2.4,5.4,-7.5,-.3],['chair_A',2,4.6,-3.5,-.9],['cactus_medium_A',2,-6.6,-3,0],['table_low',1,-4.2,-3.2,.3]]}
+};
+const loaded={};
+async function loadPacks(lines){
+  if(!THREE.GLTFLoader)return;
+  const get=url=>new Promise((ok,no)=>{const timer=setTimeout(()=>no(Error('timed out')),15000);new THREE.GLTFLoader().load(url,g=>{clearTimeout(timer);ok(g.scene)},undefined,e=>{clearTimeout(timer);no(e)})});
+  for(const [key,pack] of Object.entries(PACKS)){
+    if(loaded[key]||!lines.some(l=>pack.sets.includes(l.setting)))continue;
+    bar(60,'Loading scenery models…');
+    const names=[...new Set(pack.spots.map(x=>x[0]))],found={};
+    let end='';
+    for(const e of pack.ends){try{found[names[0]]=await get(pack.dir+names[0]+e);end=e;break}catch(x){console.warn(x)}}
+    if(!end){cityNote+=` The ${key} models could not be downloaded.`;continue}
+    await Promise.all(names.slice(1).map(async n=>{try{found[n]=await get(pack.dir+n+end)}catch(x){console.warn(n,x)}}));
+    Object.values(found).forEach(m=>m.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.material.map)o.material.map.encoding=THREE.LinearEncoding}}));
+    loaded[key]=found;
+  }
+}
+function decorate(S,setting){
+  for(const [key,pack] of Object.entries(PACKS)){
+    if(!loaded[key]||!pack.sets.includes(setting))continue;
+    for(const [name,h,x,z,turn] of pack.spots){
+      const src=loaded[key][name];if(!src)continue;
+      const m=src.clone(true),b=new THREE.Box3().setFromObject(m),v=b.getSize(new THREE.Vector3()),k=Math.min(h/Math.max(.01,v.y),4.5/Math.max(.01,v.x,v.z));
+      m.scale.setScalar(k);m.position.set(x,-b.min.y*k,z);m.rotation.y=turn;S.add(m);
+    }
+  }
+}
+function kitChar(name){
+  const src=kits[name],model=THREE.SkeletonUtils.clone(src.scene),c=new THREE.Group();c.add(model);
+  const keep={Knight:/^(1H_Sword|Knight_Cape)$/,Mage:/^(2H_Staff|Mage_Hat|Mage_Cape)$/,Barbarian:/^(1H_Axe|Barbarian_Hat|Barbarian_Cape)$/,Rogue:/^(Knife|Rogue_Cape)$/,Rogue_Hooded:/^(Knife|Rogue_Cape)$/}[name];
+  model.traverse(o=>{if(/^(1H_|2H_|Knife|Throwable|Spellbook|Mug|Badge_|Rectangle_|Round_|Spike_)|_(Shield|Offhand|Helmet|Hat|Cape|Crossbow)|Wand|Crossbow/.test(o.name))o.visible=keep.test(o.name)});
+  const box3=new THREE.Box3().setFromObject(src.scene);model.scale.setScalar(4.8/Math.max(1,box3.max.y-box3.min.y));
+  const mixer=new THREE.AnimationMixer(model);let current='';
+  c.animate=(line,t)=>{
+    const want=line.fx==='magic'||line.fx==='fire'?(name==='Mage'?'Spellcast_Shoot':'1H_Melee_Attack_Slice_Diagonal'):{walk:'Walking_A',jump:'Cheer',shake:'Hit_A'}[line.action]||'Idle';
+    if(want!==current){const clip=THREE.AnimationClip.findByName(src.animations,want)||src.animations[0];mixer.stopAllAction();mixer.clipAction(clip).play();current=want}
+    mixer.setTime(t);
+  };
+  c.animate({},0);
+  c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c;
+}
 function makeChar(d,mood){
+  if(d.kit&&kits[d.kit])return kitChar(d.kit);
   if(WHEELS.test(d.body)){const c=car(d.shirt);c.isCar=true;c.legs=[new THREE.Group(),new THREE.Group()];c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=new THREE.Group();return c}
   if(/\b(cats?|kittens?)\b/i.test(d.body))return cat(d.shirt);
+  if(/dragon/i.test(d.body+' '+d.name))return dragon(d.shirt);
   if(PETS.test(d.body))return pet(d.body,d.shirt);
   if(d.parts){const c=fit(model(d.parts),4);
     const b=new THREE.Box3().setFromObject(c),h=b.max.y,z=b.max.z+.06;
@@ -419,7 +525,7 @@ function readStory(t){
   return{cast,lines};
 }
 const CAFE=/caf[eé]|coffee|bakery|diner|restaurant/i;
-const builtin=p=>/\b(arena|colosseum|coliseum)\b/i.test(p)?'arena':GALA.test(p)?'gala':LAIR.test(p)?'lair':SEA.test(p)?'harbor':CAFE.test(p)?'cafe':/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
+const builtin=p=>/\bdungeon\b/i.test(p)?'cave':/\b(arena|colosseum|coliseum)\b/i.test(p)?'arena':GALA.test(p)?'gala':LAIR.test(p)?'lair':SEA.test(p)?'harbor':CAFE.test(p)?'cafe':/\b(streets?|roads?|downtown|avenue|highway)\b/.test(p)?'street':'city school bedroom hospital forest rooftop heaven space beach street cave desert snow throne academy arena'.split(' ').find(k=>p.includes(k))||find(p,PLACES,'city');
 let designs={},props=[];
 const num=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
 function shape(g,q){
@@ -533,7 +639,7 @@ function cat(color){
   c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.18,.06,.05,'#7a1f2b',0,1.74,1.34,true);c.isPet=true;return c;
 }
 const WANTED=/\b(building|skyscraper|tower|house|mansion|cabin|cottage|castle|palace|hotel|bank|hospital|school|church|library|museum|mall|shop|store|apartments?|office|factory)\b/i;
-let brief='';
+let brief='',backup=false;
 // the building named in the prompt, finished, in the colour asked for
 function landmark(){
   const kind=brief.match(WANTED)[1].toLowerCase(),g=new THREE.Group();
@@ -591,6 +697,21 @@ function cafe(S){
   for(const x of [-8.5,8.5]){cyl(.25,.25,5,'#c9a477',x,2.5,-8);for(const [h,o] of [[1.8,-.7],[3.4,.7],[5,0]])box(S,2,.3,1.6,'#b5654a',x+o,h,-8)}
   [[-4.6,1.8,-4,'#9a9a9a'],[8.5,5.1,-8,'#2b2b2b'],[-7.8,3.5,-8,'#f4f1ea'],[2.6,2.4,-8,'#e8943a'],[5.5,0,-6,'#8a6a4a']].forEach(([x,y,z,col],i)=>{const k=cat(col);k.scale.setScalar(.45);k.position.set(x,y,z);k.rotation.y=i%2?.5:-.5;S.add(k)});
   for(const x of [-4,0,4]){cyl(.03,.03,3,'#333333',x,12,-5);cone(S,.8,.7,'#2f8f83',x,10.4,-5);ball(S,.25,'#fff2b0',x,10,-5,true)}
+}
+function dragon(color){
+  const c=new THREE.Group(),col=hex(color,'#2f8f4a'),belly='#f2d98a';
+  const oval=(r,cl,x,y,z,sx,sy,sz)=>{const m=ball(c,r,cl,x,y,z);m.scale.set(sx,sy,sz);return m};
+  oval(1,col,0,1.7,-.4,1.1,1,1.5);oval(.75,belly,0,1.55,.45,.9,1.1,.8);
+  for(let k=0;k<5;k++)ball(c,.55-k*.02,col,0,2.2+k*.42,.5+k*.17);
+  oval(.75,col,0,4.3,1.45,1,.85,1.05);oval(.45,col,0,4.12,2.15,1,.7,1.2);
+  for(const s of [-1,1]){ball(c,.2,'#ffd21f',s*.4,4.55,2.03,true);oval(.08,'#150800',s*.4,4.55,2.22,.6,1.7,.6);ball(c,.08,'#222222',s*.18,4.25,2.68);
+    cone(c,.18,.9,'#e8dfc8',s*.42,5.05,1.2).rotation.set(-.5,0,-s*.35);
+    const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(1.2,2.2);sh.lineTo(3.6,1.7);sh.quadraticCurveTo(2.8,1.1,3,.2);sh.quadraticCurveTo(2.1,.6,1.9,-.3);sh.quadraticCurveTo(1,.3,0,0);
+    const w=add(c,new THREE.ShapeGeometry(sh),'#c4472f',s*.7,2.2,-.7);w.material.side=THREE.DoubleSide;w.scale.x=s;w.rotation.y=s*.3}
+  for(let k=0;k<9;k++){const z=-1.7-k*.34,y=1.5-k*.13;ball(c,.55-k*.052,col,Math.sin(k*.5)*.5,y,z);cone(c,.14,.45,'#e8a23a',Math.sin(k*.5)*.5,y+.6-k*.045,z)}
+  for(let k=0;k<5;k++)cone(c,.18,.5,'#e8a23a',0,2.95+k*.4,.05+k*.17);
+  c.legs=[-.75,.75].map(x=>{const g=new THREE.Group();g.position.set(x,1.3,0);for(const z of [.35,-1]){add(g,new THREE.CylinderGeometry(.33,.25,1.2,14),col,0,-.6,z);box(g,.55,.25,.75,col,0,-1.17,z+.18)}c.add(g);return g});
+  c.arms=[new THREE.Group(),new THREE.Group()];c.mouth=box(c,.5,.09,.08,'#5a1220',0,3.95,2.6,true);c.rotation.y=-.5;c.scale.setScalar(.95);c.isPet=true;return c;
 }
 function building(color,n){
   const c=new THREE.Group(),h=9+n%4*2.5,col=hex(color,['#a0524a','#46618c','#77688a','#b58d5e'][n%4]);
@@ -794,7 +915,12 @@ async function generate(){
     $('status').textContent='Writing your story…';
     designs={};
     props=[];
-    const story=scripted?writeStory(idea):await aiStory(idea);
+    let story=null;
+    try{story=scripted?writeStory(idea):await aiStory(idea)}catch(e){console.warn(e)}
+    if(!story){
+      story=writeStory((idea.match(/[^.!?\n]+[.!?]*/g)||[idea]).map(x=>'Me: '+x.trim()).concat('Me: And that is where my story begins.').join('\n'));
+      story.lines.forEach(l=>l.place=l.setting);follow(idea,story);backup=true;
+    }else backup=false;
     if(!story)throw Error('No story writer worked, so no video was made. '+why+($('key').value.trim()?'':' Paste a free Groq key in the box and tap Generate.'));
     wardrobe(story);
     const cast={},lines=story.lines;
@@ -823,13 +949,16 @@ async function generate(){
     let hidden=false;const watch=()=>{if(document.hidden)hidden=true};document.addEventListener('visibilitychange',watch);
     await record(ac,lines,cast,story.cast[0]);
     document.removeEventListener('visibilitychange',watch);if(lock)lock.release();
-    $('bar').value=100;$('status').textContent=hidden?'The screen was left during recording, so the video may freeze. Tap Generate again.':'Done. Change the prompt and tap Generate for another.'+short;
+    $('bar').value=100;$('status').textContent=hidden?'The screen was left during recording, so the video may freeze. Tap Generate again.':'Done. Change the prompt and tap Generate for another.'+short+cityNote+(backup?' The story writer was unavailable, so this short video just reads out your prompt. Try again in a few minutes.':'');
   }catch(e){$('status').textContent='Error: '+e.message}
   freeVoices();
   ac.close();if($('status').textContent.startsWith('Error'))$('bar').hidden=true;$('go').disabled=false;
 }
 
 async function record(ac,lines,cast,lead){
+  await loadKits(cast,lead);
+  await loadCity(lines);
+  await loadPacks(lines);
   if(!window.VideoEncoder||!window.AudioEncoder)throw Error('This browser can’t build the video. Update iOS, then open the page in Safari.');
   const {Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/+esm');
   const FPS=30,SR=44100,full=lines.reduce((n,l)=>n+l.audio.duration/l.rate+l.gap,0);
@@ -850,8 +979,14 @@ async function record(ac,lines,cast,lead){
   await document.fonts.load("900 84px Nunito").catch(()=>{});
   const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d')},small=sheet(420,746),tiny=sheet(60,106);
   function next(){
+    try{buildScene()}catch(e){console.warn(e);S=makeSet('city','day');who=makeChar(lead,'calm');S.add(who);extra=fx=work=null;shown=[];line=lines[i]}
+  }
+  function buildScene(){
     line=lines[++i];
     wipe(S);const made=designs[line.place];S=made?customSet(made,line.time):makeSet(line.setting,line.time);S.environment=reflections();
+    const town=city.building_A&&!['lair','cafe','gala','arena','harbor','throne','academy','bedroom','hospital','school','cave','space','heaven','forest','beach','desert','snow'].includes(line.setting)&&(line.setting==='street'||line.setting==='city'||TOWN.test(line.place));
+    if(town){wipeTown(S);S=townSet(line.time);S.environment=reflections()}
+    else if(!made)decorate(S,line.setting);
     if(made?!made.indoor:!['gala','lair','cafe','throne','academy','bedroom','hospital','school','cave','space','heaven'].includes(line.setting))S.background=skyline(line.time);
     const spots=[[-2.7,-4.5],[2.7,-4.5],[-1.5,-8],[2,-8.5],[-3.8,-9],[3.8,-9],[-.5,-11],[3,-12]];shown=[];
     work=null;
@@ -867,7 +1002,7 @@ async function record(ac,lines,cast,lead){
       const word=name.toLowerCase().split(' ').pop().replace(/s$/,'');
       if(line.setting==='lair'&&/table|armou?r|boat/i.test(name))return;
       if(i>3&&!line.text.toLowerCase().includes(word))return;
-      const thing=WHEELS.test(name)?car(q.color):PETS.test(name)?pet(name,q.color):BUILDINGS.test(name)?building(q.color,n):/\btrees?\b/i.test(name)?tree():Array.isArray(q.parts)&&q.parts.length?model(q.parts):null;
+      const thing=/dragon/i.test(name)?dragon(q.color):WHEELS.test(name)?car(q.color):PETS.test(name)?pet(name,q.color):BUILDINGS.test(name)?building(q.color,n):/\btrees?\b/i.test(name)?tree():Array.isArray(q.parts)&&q.parts.length?model(q.parts):null;
       if(!thing)return;
       const big=BUILDINGS.test(name),o=fit(thing,num(q.size,1,big?14:2.4,2));o.position.set(spots[n][0],0,big?-13:spots[n][1]);S.add(o);shown.push({o,word:name.toLowerCase().split(' ').pop().replace(/s$/,'')});
     });
@@ -879,7 +1014,8 @@ async function record(ac,lines,cast,lead){
     extra=null;if(other){const o=extra=makeChar({...other,outfit:line.worn[other.name]},'angry');hold(o,other.item);o.position.set(i%2?2.4:-2.4,0,-3);o.rotation.y=i%2?-.4:.4;S.add(o)}
     line.words=line.text.replace(/\[.*?\]/g,'').trim().split(/\s+/);
   }
-  function draw(t){
+  function draw(t){try{drawFrame(t)}catch(e){console.warn(e)}}
+  function drawFrame(t){
     const dur=line.audio.duration/line.rate,p=Math.min(1,t/dur),a=line.action,m=line.mood;
     const talking=p<1&&line.who!=='narrator';
     who.mouth.scale.y=talking?1+Math.abs(Math.sin(t*13)*Math.sin(t*7.3))*4:1;
@@ -919,6 +1055,7 @@ async function record(ac,lines,cast,lead){
       if(shot==='wide'||shot==='medium'){cam.position.set(side*2,4.8,14*zoom);cam.fov=48;cam.updateProjectionMatrix();cam.lookAt(0,2.6,-4)}}
     if(line.setting==='arena'&&(shot==='wide'||shot==='medium')){cam.position.set(side*2.5,5.2,15*zoom);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,2.8,-5)}
     if(/\b(shadow|guards?|soldiers?)\b/i.test(line.text)&&!who.isCar&&!who.isPet){cam.position.set(0,4.6,14.5);cam.fov=50;cam.updateProjectionMatrix();cam.lookAt(0,3,-2);shot='wide';who.visible=true}
+    for(const c of [who,extra])if(c&&c.animate)c.animate(line,t);
     paintFrame(t,p,shot);
   }
   function paintFrame(t,p,shot){
