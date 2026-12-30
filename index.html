@@ -23,64 +23,70 @@ canvas{width:100%;margin-top:16px;background:#000;display:block}
 <label for="pic">Character picture</label><input id="pic" type="file" accept="image/*">
 <label for="movie">Movie name</label><input id="movie" maxlength="40">
 <label for="who">Character name</label><input id="who" maxlength="30">
-<label for="vibe">Style</label>
-<select id="vibe"><option value="hype">Hype</option><option value="dark">Dark</option><option value="love">Romantic</option><option value="retro">Retro</option></select>
+<label for="key">TMDB API key (free at themoviedb.org)</label><input id="key" type="password" autocomplete="off">
 <label for="song">Music (optional, a file you have the right to use)</label><input id="song" type="file" accept="audio/*">
 <button id="go">Make my 15-second edit</button>
 <p id="msg" role="status"></p>
 <canvas id="c" width="1080" height="1920"></canvas>
 <a id="dl" class="dl" hidden>Download video</a>
+<p><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></p>
 </main>
 <script>
 const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d'),W=1080,H=1920;
-const V={
- hype:{f:'saturate(1.6) contrast(1.25)',col:'#ffcf3f',bpm:140,shake:30},
- dark:{f:'grayscale(.7) contrast(1.4) brightness(.8)',col:'#ff3b3b',bpm:90,shake:14},
- love:{f:'sepia(.3) saturate(1.4) brightness(1.05)',col:'#ff9ecb',bpm:80,shake:4},
- retro:{f:'sepia(.6) hue-rotate(-20deg) saturate(1.8)',col:'#5ff0e0',bpm:110,shake:12}};
-// zoom, focus x, focus y for each shot
-const SHOTS=[[1,.5,.5],[1.8,.5,.3],[1.35,.35,.45],[2.3,.55,.28],[1.15,.65,.5],[1.7,.5,.65]];
+try{$('key').value=localStorage.tmdb||''}catch(e){}
 
-function text(s,y,size,color){
- x.font=`${size}px Impact,"Arial Narrow",sans-serif`;
- const w=x.measureText(s).width;
- if(w>960)x.font=`${size*960/w}px Impact,"Arial Narrow",sans-serif`;
- x.textAlign='center';x.lineWidth=12;x.strokeStyle='#000';
- x.strokeText(s,W/2,y);x.fillStyle=color;x.fillText(s,W/2,y);
+async function load(url){const i=new Image();i.crossOrigin='anonymous';i.src=url;await i.decode();return i;}
+
+async function stills(movie,who,key){
+ const api=async(path,q='')=>{
+  const u='https://api.themoviedb.org/3/'+path+'?'+q;
+  const r=key.length>40?await fetch(u,{headers:{Authorization:'Bearer '+key}}):await fetch(u+'&api_key='+key);
+  if(!r.ok)throw Error(r.status==401?'That TMDB key was rejected.':'TMDB search failed. Try again.');
+  return r.json();
+ };
+ const m=(await api('search/movie','query='+encodeURIComponent(movie))).results[0];
+ if(!m)throw Error('No movie found with that name.');
+ const [pics,cred]=await Promise.all([api(`movie/${m.id}/images`,'include_image_language=null'),api(`movie/${m.id}/credits`)]);
+ const urls=pics.backdrops.slice(0,22).map(p=>'https://image.tmdb.org/t/p/w1280'+p.file_path);
+ const actor=cred.cast.find(p=>p.character.toLowerCase().includes(who.toLowerCase()));
+ if(actor){
+  const ph=await api(`person/${actor.id}/images`);
+  ph.profiles.slice(0,4).forEach((p,i)=>urls.splice(i*4+2,0,'https://image.tmdb.org/t/p/h632'+p.file_path));
+ }
+ const got=(await Promise.allSettled(urls.map(load))).filter(r=>r.status=='fulfilled').map(r=>r.value);
+ if(got.length<4)throw Error('Not enough pictures found for that movie.');
+ return got;
 }
 
-function draw(t,img,v,movie,who){
- const beat=60/v.bpm,len=beat*2,n=Math.floor(t/len),p=(t%len)/len,hit=Math.exp(-(t%beat)*9);
- const finale=t>12;
- const [z,fx,fy]=finale?[1,.5,.5]:SHOTS[n%SHOTS.length];
- const zoom=z*(1+p*.1+hit*.06);
+// held opener for 3.75s, then fast cuts
+const CUT=.62;
+function draw(t,ref,pics){
+ const n=t<3.75?0:1+Math.floor((t-3.75)/CUT);
+ const start=n?3.75+(n-1)*CUT:0,len=n?CUT:3.75,p=(t-start)/len;
+ const img=n==0||n%8==0?ref:pics[(n-1)%pics.length];
+ const bw=W,bh=800,by=(H-bh)/2;
  x.fillStyle='#000';x.fillRect(0,0,W,H);
- const s=Math.max(W/img.width,H/img.height)*zoom,w=img.width*s,h=img.height*s;
- const dx=Math.min(0,Math.max(W-w,W/2-w*fx))+(Math.random()-.5)*v.shake*hit*2;
- const dy=Math.min(0,Math.max(H-h,H/2-h*fy))+(Math.random()-.5)*v.shake*hit*2;
- x.filter=v.f;x.drawImage(img,dx,dy,w,h);
- if(hit>.5){x.globalAlpha=.25;x.globalCompositeOperation='screen';x.drawImage(img,dx+24,dy,w,h);x.globalCompositeOperation='source-over';}
- x.filter='none';x.globalAlpha=1;
- const g=x.createRadialGradient(W/2,H/2,500,W/2,H/2,1200);
- g.addColorStop(0,'#0000');g.addColorStop(1,'#000d');x.fillStyle=g;x.fillRect(0,0,W,H);
- if(t%len<.12&&n){x.fillStyle=`rgba(255,255,255,${1-(t%len)/.12})`;x.fillRect(0,0,W,H);}
- x.fillStyle='#000';x.fillRect(0,0,W,130);x.fillRect(0,H-130,W,130);
- if(t<2.5)text(movie,H*.5,170+hit*20,'#fff');
- else if(finale){text(who,H*.76,210+hit*15,v.col);text(movie,H*.83,80,'#fff');}
- else if(n%2)text(who,H*.78,150+hit*30,v.col);
- const fade=Math.max(1-t/.5,(t-14.4)/.6);
+ const z=(n%2?1.04+p*.08:1.12-p*.08)+(n?Math.exp(-(t-start)*14)*.08:0);
+ const s=Math.max(bw/img.width,bh/img.height)*z,w=img.width*s,h=img.height*s;
+ x.save();x.beginPath();x.rect(0,by,bw,bh);x.clip();
+ x.filter='saturate(.75) contrast(1.15) brightness(.92)';
+ x.drawImage(img,(W-w)/2,by+(bh-h)*(img.height>img.width?.15:.5),w,h);
+ x.restore();
+ const fade=Math.max(1-t/.4,(t-14.5)/.5);
  if(fade>0){x.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;x.fillRect(0,0,W,H);}
 }
 
 $('go').onclick=async()=>{
- const file=$('pic').files[0],movie=$('movie').value.trim().toUpperCase(),who=$('who').value.trim().toUpperCase();
+ const file=$('pic').files[0],movie=$('movie').value.trim(),who=$('who').value.trim(),key=$('key').value.trim();
  const say=m=>$('msg').textContent=m;
- if(!file||!movie||!who)return say('Add a picture, movie name and character name.');
+ if(!file||!movie||!who||!key)return say('Add a picture, movie name, character name and TMDB key.');
  if(!window.MediaRecorder||!c.captureStream)return say('This browser cannot record video. Try current Chrome or Safari.');
  $('go').disabled=true;$('dl').hidden=true;
  let audio;
  try{
-  const img=new Image();img.src=URL.createObjectURL(file);await img.decode();
+  say('Searching for pictures.');
+  const img=await load(URL.createObjectURL(file)),pics=await stills(movie,who,key);
+  try{localStorage.tmdb=key}catch(e){}
   const stream=c.captureStream(30),song=$('song').files[0];
   if(song){
    audio=new AudioContext();await audio.resume();
@@ -98,14 +104,14 @@ $('go').onclick=async()=>{
    say('Done. Download your video below.');$('go').disabled=false;audio&&audio.close();
   };
   say('Recording for 15 seconds. Keep this tab open.');
-  const v=V[$('vibe').value],start=performance.now();
+  const start=performance.now();
   c.scrollIntoView();rec.start();
   (function loop(){
    const t=(performance.now()-start)/1000;
-   draw(Math.min(t,15),img,v,movie,who);
+   draw(Math.min(t,15),img,pics);
    t<15?requestAnimationFrame(loop):rec.stop();
   })();
- }catch(e){say('Could not read that file. Try a JPG or PNG picture and an MP3 song.');$('go').disabled=false;audio&&audio.close();}
+ }catch(e){say(e.message||'Could not read that file.');$('go').disabled=false;audio&&audio.close();}
 };
 </script>
 </body>
