@@ -25,7 +25,7 @@ canvas{width:100%;margin-top:16px;background:#000;display:block}
 <label for="who">Character name</label><input id="who" maxlength="30">
 <label for="own">Scene clips or screenshots (best results: 8 or more)</label><input id="own" type="file" accept="image/*,video/*" multiple>
 <label for="key">TMDB API key (free at themoviedb.org)</label><input id="key" type="password" autocomplete="off">
-<label for="song">Music (optional, a file you have the right to use)</label><input id="song" type="file" accept="audio/*">
+<label for="song">Music (optional, a file you have the right to use)</label><input id="song" type="file" accept="audio/*,.mp3,.m4a,.wav">
 <label for="from">Start the song at (seconds)</label><input id="from" type="number" min="0" value="0">
 <button id="go">Make my 15-second edit</button>
 <p id="msg" role="status"></p>
@@ -117,6 +117,7 @@ $('go').onclick=async()=>{
  if(!window.MediaRecorder||!c.captureStream)return say('This browser cannot record video. Try current Chrome or Safari.');
  $('go').disabled=true;$('dl').hidden=true;
  let audio;
+ if($('song').files[0]){audio=new AudioContext();audio.resume();}
  try{
   say('Searching for pictures.');
   const img=await load(URL.createObjectURL(file)),own=[...$('own').files],pics=own.length?await Promise.all(own.map(media)):await stills(movie,who,key);
@@ -125,7 +126,6 @@ $('go').onclick=async()=>{
   const stream=c.captureStream(30),song=$('song').files[0];
   let src;cuts=steady();
   if(song){
-   audio=new AudioContext();await audio.resume();
    src=audio.createBufferSource(),out=audio.createMediaStreamDestination();
    src.buffer=await audio.decodeAudioData(await song.arrayBuffer());
    src.connect(out);src.connect(audio.destination);
