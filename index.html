@@ -104,7 +104,8 @@ function draw(t,ref,pics){
  const s=Math.max(bw/iw,bh/ih)*z,w=iw*s,h=ih*s;
  x.save();x.beginPath();x.rect(0,by,bw,bh);x.clip();
  x.filter='saturate(.75) contrast(1.15) brightness(.92)';
- x.drawImage(img,(W-w)/2,by+(bh-h)*(ih>iw?.15:.5),w,h);
+ const pan=img.play?.5:n%2?.2+p*.6:.8-p*.6; // stills drift sideways
+ x.drawImage(img,(W-w)*pan,by+(bh-h)*.2,w,h);
  x.restore();
  const fade=Math.max(1-t/.4,(t-14.5)/.5);
  if(fade>0){x.fillStyle=`rgba(0,0,0,${Math.min(1,fade)})`;x.fillRect(0,0,W,H);}
